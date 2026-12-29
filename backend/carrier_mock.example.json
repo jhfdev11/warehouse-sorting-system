@@ -1,0 +1,9 @@
+{
+  "_说明": "示例格式：运单号 -> 字段。复制为 backend/carrier_mock.json 或把 MOCK_FILE 指到你的文件",
+  "JT0012610715072": {
+    "receiver": "示例收件人",
+    "phone": "13800001111",
+    "carrier": "极兔",
+    "address": "示例地址"
+  }
+}

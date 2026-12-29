@@ -1,0 +1,25 @@
+# 后端运行依赖（Python 3.11）
+# 安装：pip install -r backend/requirements.txt
+# 版本锁定，避免装到不兼容的新版本（曾因 numpy 2.x 导致 ultralytics 报错）
+
+# Web 框架
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.9.2
+
+# 对话与向量检索
+qdrant-client==1.20.0
+langgraph==1.2.24
+langchain-core==1.8.5
+langchain-openai==1.8.5
+openai==3.60.0
+
+# 袋牌生成
+python-barcode==0.16.1
+pillow==11.1.0
+
+# 知识库上传（/api/kb/upload）解析 PDF；docx 用标准库 zipfile + xml 解析，不再依赖 python-docx
+pypdf==7.2.0
+
+# MySQL（可选，WAREHOUSE_DB=mysql 时需要）
+pymysql==1.1.1

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>装车清单</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px;font:13px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#111827;background:#fff}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:2px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111827;padding-bottom:10px}
+.sub{color:#4b5563;font-size:12px}
+.meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 18px;margin:14px 0;font-size:12.5px}
+.meta b{font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
+th,td{border:1px solid #9ca3af;padding:7px 8px;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.sign{display:flex;justify-content:space-between;margin-top:36px;font-size:13px}
+.sign div{width:32%;border-top:1px solid #111827;padding-top:6px;text-align:center;color:#374151}
+.toolbar{position:fixed;right:24px;top:24px;display:flex;gap:10px}
+button{border:none;border-radius:10px;padding:9px 16px;font-size:13px;cursor:pointer;background:#2563eb;color:#fff}
+button.ghost{background:#fff;border:1px solid #d1d5db;color:#374151}
+@media print{.toolbar{display:none}body{padding:0}}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button onclick="window.print()">打印</button>
+  <button class="ghost" onclick="window.close()">关闭</button>
+</div>
+
+<div class="head">
+  <div>
+    <h1>装 车 清 单</h1>
+    <div class="sub">厂内分拣中心 · 发运凭证</div>
+  </div>
+  <div class="sub" id="top-right"></div>
+</div>
+
+<div class="meta" id="meta"></div>
+<table>
+  <thead><tr><th style="width:44px">序号</th><th>袋号</th><th>大区</th><th>段码</th><th>货位</th><th style="width:70px">件数</th><th style="width:150px">发运时间</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div class="sub" id="total" style="margin-top:10px;text-align:right"></div>
+
+<div class="sign">
+  <div>司机签字</div>
+  <div>仓管签字</div>
+  <div>日期</div>
+</div>
+
+<script>
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+var q = new URLSearchParams(location.search);
+var plate = q.get("plate") || "";
+var date = q.get("date") || "";
+
+(async function(){
+  if(!plate){ document.getElementById("meta").textContent = "没有指定车牌"; return; }
+  var url = "/api/vehicles/" + encodeURIComponent(plate) + (date ? "?date=" + date : "");
+  var d = await (await fetch(url)).json();
+  var v = d.vehicle || {};
+  document.getElementById("top-right").textContent = "打印时间 " + new Date().toLocaleString("zh-CN");
+  document.getElementById("meta").innerHTML =
+    '<div>车牌：<b>' + esc(d.plate) + '</b></div>' +
+    '<div>司机：<b>' + esc(v.driver || "-") + '</b></div>' +
+    '<div>电话：' + esc(v.phone || "-") + '</div>' +
+    '<div>车型：' + esc(v.vtype || "-") + '（核载 ' + (v.capacity || 0) + ' 袋）</div>' +
+    '<div>日期：<b>' + esc(d.date) + '</b></div>' +
+    '<div>袋数：<b>' + d.bag_count + '</b></div>' +
+    '<div>件数：<b>' + d.parcel_count + '</b></div>' +
+    '<div>发运单号：' + esc(((d.trips || [])[0] || {}).dispatch_no || "-") + '</div>';
+  document.getElementById("rows").innerHTML = (d.bags || []).map(function(b, i){
+    return '<tr><td>' + (i+1) + '</td><td>' + esc(b.bag_no) + '</td><td>' + esc(b.zone || "-") +
+      '</td><td>' + esc(b.segments || "-") + '</td><td>' + esc(b.slot || "-") +
+      '</td><td>' + (b.parcel_count || 0) +
+      '</td><td>' + esc((b.shipped_at || "").replace("T", " ").slice(0,16) || "-") + '</td></tr>';
+  }).join("") || '<tr><td colspan="7" style="text-align:center;color:#6b7280">没有袋子</td></tr>';
+  document.getElementById("total").textContent =
+    "合计 " + d.bag_count + " 袋 / " + d.parcel_count + " 件";
+})();
+</script>
+</body>
+</html>

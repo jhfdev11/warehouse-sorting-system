@@ -1,0 +1,158 @@
+# 仓库包裹识别与分拣集包系统
+
+厂内成品仓的收货与分拣：拍照识别面单 → 按段码落格 → 同路线集包 → 按班次发运，
+全程可追溯，并提供网页问答助手。
+
+- 识别：YOLOv8 检测运单号/条码/段码，zxing 解码条码，RapidOCR 读文字
+- 分拣：段码映射到大区，格口落格，集包生成袋牌（Code128），按"大区-货架-货位"入区
+- 货位：收货暂存位（shelves，XN-R1-03）与入区暂存位（bag_slots，B-XN-R1-03）分表，各自 288 个，互不抢占
+- 发运：固定班次（06:00 / 14:00 / 20:00），按袋数估算车辆
+- 发运管理：车辆档案、按车查询、装车清单打印、进出存流水
+- 主管视图：在岗查询（谁在班、最近操作、一键拨号）
+- 助手：规则直查 + Qdrant 知识库检索 + LangGraph 工具调用（SSE 流式）
+
+## 近期功能更新（2026-12-03）
+
+- 车辆与运力：详情在卡片下方展示，新增中国轮廓、省界和七大区节点；目的大区自动高亮并展示大区详情，节点可点击；进度条恢复并增加 0/25/50/75/100% 节点。
+- 排班天气栏：人员排班页展示当前天气、Agent 提示和排班建议，每 30 分钟刷新，可“采取建议”一键发全员群。
+- 天气工具：助手支持今天/明天/后天、本地或指定城市天气；下雨提醒带伞，雾霾/高温/低温/大风给出对应提醒；默认成都，可用 `WAREHOUSE_CITY` 配置。
+- 权限与通知：管理员可执行全部操作；浏览器系统通知关闭，统一改为页面提示、提示音和站内消息。
+- 识别与查件：最近识别的件可直接点击跳到查件页查询。
+
+## 页面
+
+| 地址 | 谁能看 | 用途 |
+|---|---|---|
+| `/login` | 所有人 | 登录 |
+| `/review` | 操作员 / 主管 / 管理员 | 复核台：改字段、确认、助手识别建议、上传新照片识别 |
+| `/sort` | 操作员 / 主管 / 管理员 | 分拣集包台：落格、集包、入区、发运 |
+| `/team` | 主管 / 管理员 | 在岗查询：在线状态、联系方式、最近操作 |
+| `/vehicles` | 主管 / 管理员 | 车辆档案、按车查询、进出存、段码质量 |
+| `/manifest-print` | 主管 / 管理员 | 装车清单（可打印）|
+| `/exceptions` | 主管 / 管理员 | 异常核验：复核 / 改判 / 驳回明细 |
+| `/monitor` | 登录用户 | 现场监控：识别区 / 入区区两路画面 + 清单 + 截图留证 |
+| `/assistant` | 登录用户 | 智能助手（规则 / 知识库 / 模型，支持语音与发图识别）|
+| `/documents` | 登录用户 | 库单管理：入库单 / 出库单 / 随车单，主管核对确认 |
+| `/weigh` | 登录用户 | 过磅：整车进货 / 单件 / 集包 / 装车出库 |
+| `/messages` | 登录用户 | 内部消息：发给个人或全员广播 |
+| `/water` | 登录用户 | 格口实时水位：PPH 曲线、格口颜色、人力建议 |
+| `/v2` | 登录用户 | Vue 入口（默认进工作台）|
+| 旧版备份 | — | `/review-old`、`/sort-old`、`/vehicles-old`、`/exceptions-old`、`/team-old`、`/monitor-old`、`/assistant-old` |
+| `/docs` | 登录用户 | 接口文档 |
+
+## 快速开始
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r backend/requirements.txt
+copy backend\.env.example backend\.env    # 填入 SILICONFLOW_API_KEY
+python backend/init_mysql.py             # 首次：建库 + 建表 + 种子（要求 MySQL 已启动）
+python backend/rag_ingest.py             # 首次/改规程后：建知识库向量库（需 SILICONFLOW_API_KEY）
+cd backend && python api.py
+```
+
+打开 http://127.0.0.1:8000/login ，用 `operator / 123456` 登录。
+
+> 模型权重（`runs/weights/manifest_v1/best.pt` 等 `.pt`/`.onnx`）和本地向量库、示例数据不入库；训练脚本见 `vision/train.py`（Ultralytics YOLOv8，ONNX 用其自带导出），知识库向量库在填好 API Key 后运行一次 `python backend/rag_ingest.py` 即可生成。
+
+## 数据库
+
+使用 MySQL 5.7+ / 8.x（`.env` 配 `WAREHOUSE_DB=mysql`，连接信息见 `backend/.env.example`）。
+
+首次建库（MySQL 服务已启动、`.env` 已填好连接信息）：
+
+```bat
+python backend/init_mysql.py
+```
+
+脚本会按 `backend/schema_mysql.sql` 自动建库建表并写入初始账号/路线/格口等种子，不需要先有 SQLite 库。以后启动只需 `python backend/api.py`。
+旧 SQLite 数据需要迁入时再单独执行 `python backend/migrate_to_mysql.py`（开发迁移用）；回归校验脚本使用临时 SQLite 库，不碰正式 MySQL 库。
+
+## GPU 加速（可选）
+
+识别链路默认用 GPU：
+
+- YOLO 检测：torch CUDA 版，自动 device=0
+- OCR：需要 onnxruntime-gpu（CUDA 12 + cuDNN 9）
+
+安装：
+
+    pip install onnxruntime-gpu==1.20.2
+
+没有 GPU 时自动回退 CPU，功能不变但慢（每张约 10 秒）。
+
+实测 RTX 4060（同集 60 张热态，2026-12-22 优化后）：极兔 turbo 档 p50 约 0.13 秒、平均约 0.30 秒（只查条码 + 段码 ROI，段码/运单号框跳过 OCR 的 det/cls，两遍一致才采信）；fast 档约 0.6～0.7 秒（中通默认走 fast，turbo 段码一致性 35/40 不足以放行）；full 档约 1.0～1.3 秒；圆通大图配 fast（p50 约 1.3 秒）。
+
+## 群机器人（可选）
+
+外部群（企业微信/钉钉/飞书）可以把消息转发到本系统，由助手回答并记录上下文：
+
+```bat
+curl -X POST http://127.0.0.1:8000/api/group/message ^
+  -H "Content-Type: application/json" ^
+  -H "X-Group-Token: whs-group-demo" ^
+  -d "{\"group_id\":\"warehouse\",\"user\":\"张三\",\"text\":\"各环节积压情况\"}"
+```
+
+返回 `{"reply": "...", "via": "rule"}`，同时把提问和回答写进 messages 表（to_name = group:warehouse），可用 `/api/group/history` 查看上下文。
+
+接入时在平台侧配置“机器人回调/转发”，把群消息 POST 到该地址并带上 token 即可。
+
+**定时提醒**：群里直接说“1 分钟后提醒我检查库存”“明天 9 点提醒开会”，
+助手会解析时间、建提醒，到点写回群上下文（可选回调地址）。
+
+```bat
+:: 也可以显式建
+curl -X POST http://127.0.0.1:8000/api/group/remind ^
+  -H "Content-Type: application/json" ^
+  -H "X-Group-Token: whs-group-demo" ^
+  -d "{\"group_id\":\"warehouse\",\"user\":\"张三\",\"text\":\"检查库存\",\"when\":\"2026-12-01 09:00\"}"
+
+:: 看某群提醒
+curl -H "X-Group-Token: whs-group-demo" "http://127.0.0.1:8000/api/group/reminders?group_id=warehouse"
+```
+
+支持的时间写法：`3分钟后`、`今天 9 点`、`明天 9 点`、`后天 14:30`、`9点`（过了就顺延到明天）。
+
+## 目录
+
+```
+backend/        服务端：接口、数据库、权限、对话、页面（static）
+vision/         视觉识别：recognize 运行时，train/predict 训练预测，lab 实验脚本
+eval/           评测：qa/ 问答评测脚本与题库，results/ 识别评测结果
+runs/           产物：weights 权重 / logs 训练日志 / maps 段码表 / samples 样本缓存
+docs/           文档：project 项目材料 / process 流程 / evaluation 评测 / kb 知识库 / report 汇报
+scripts/        回归校验、识别基准、数据导入补全、备份与压测脚本
+```
+
+生成物和临时文件（`runs/json/`、`__pycache__`、`.idea`、数据库、向量库）都不进仓库，重跑脚本即可再生。
+
+## 运维与合规（简版）
+
+- 面单原图保留 30 天（`PHOTO_RETENTION_DAYS`，只清已放行件，待复核/驳回一直保留）；`/static/uploads/`、`/static/snapshots/` 需登录后才能访问。
+- 数据库备份：`python scripts/backup_db.py --keep 7`（mysqldump + gzip，`--dry-run` 只看命令）。
+- 接口轻量压测：`python scripts/load_test.py --path /api/health --concurrency 8 --requests 200`。
+- 识别规则可用环境变量/JSON 覆盖（段码正则、承运商前缀/位数/格式），不配则用内置默认；详见 [隐私与运维说明](docs/project/隐私与运维说明.md)。
+
+## 文档
+
+- [隐私与运维说明](docs/project/隐私与运维说明.md)
+- [问答评测](docs/evaluation/问答评测.md)
+- [知识库检索优化（父子块 + rerank）](docs/evaluation/知识库检索优化.md)
+- [条码解码优化](docs/evaluation/条码解码优化.md)
+- [字段识别评测](docs/evaluation/评测报告.md)
+- [项目汇报 PPT](docs/report/项目汇报_智能分拣系统.pptx)
+- [文档目录说明](docs/README.md)
+
+## 实测指标
+
+| 指标 | 数值 |
+|---|---|
+| 检测 mAP50 | 0.995（验证集，Precision 0.996 / Recall 0.994）|
+| 运单号覆盖 | 100%（500 张；条码直读 82.4% 为旧全链路口径，其余 OCR 兜底；隔离基准见下一行）|
+| 条码解码（隔离基准） | 500 张固定样本：full 档直读 89.2%（153 ms/张），开 `WAREHOUSE_BARCODE_DEEP=1` 的 max 档 91.8%，见 [条码解码优化](docs/evaluation/条码解码优化.md) |
+| 分拣码完整率 | 97.0%（500 张；未读全自动转人工复核）|
+| 问答评测 | 104 题 104/104（规则 38 / 知识库 47 / 模型 6 / 多轮 13，其中多轮共 16 道），见 [问答评测](docs/evaluation/问答评测.md) |
+| 知识库检索 | 44 道标注题：top1 小节 93%、top3 小节 100%（旧 77% / 93%），检索约 0.7 s，见 [知识库检索优化](docs/evaluation/知识库检索优化.md) |
+| 400 张批量实测 | 段码读出率 98.0%（46 张独立测试修正后 100%），见 [批量实测](docs/evaluation/批量实测.md) |

@@ -1,0 +1,14 @@
+# 识别链路依赖（Python 3.11，需要 GPU 时按 torch 官网命令自行安装 CUDA 版）
+# 安装：pip install -r vision/requirements.txt
+# 注意：numpy 必须 <2，ultralytics 与 opencv 目前不兼容 numpy 2.x
+
+numpy==1.26.4
+opencv-python==4.11.0.86
+pillow==11.1.0
+ultralytics==8.3.100
+rapidocr-onnxruntime==1.4.4
+# GPU 版 OCR（CUDA 12 + cuDNN 9，配 RTX 40 系实测 1~2 秒/张）
+# 没有 GPU 就注释掉这行，装回 onnxruntime
+onnxruntime-gpu==1.20.2
+zxing-cpp==3.2.0
+torch==2.6.0

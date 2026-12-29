@@ -1,0 +1,104 @@
+{"id": 1, "q": "库存有多少袋", "must": ["袋"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 2, "q": "各个区分别有多少袋", "must": ["华东", "华南", "西南"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 3, "q": "有哪些袋积压超过2小时", "must": ["小时"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 4, "q": "有没有积压3小时的袋", "must": ["小时"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 5, "q": "现在有积压吗", "must": ["积压"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 6, "q": "早班要发几个袋", "must": ["早班"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 7, "q": "午班要发几个袋", "must": ["午班"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 8, "q": "晚班要发几个袋", "must": ["晚班"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 9, "q": "早班需要几辆车", "must": ["辆"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 10, "q": "晚班需要几辆车", "must": ["辆"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 11, "q": "哪个班次待发的袋最多", "must": ["晚班"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 12, "q": "帮我看看晚班的情况", "must": ["晚班"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 13, "q": "12月23日到多少件", "must": ["138"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 14, "q": "12月22日到多少件", "must": ["122"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 15, "q": "12月21日到多少件", "must": ["114"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 16, "q": "12月20日到多少件", "must": ["126"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 17, "q": "今天到多少件", "must": ["到件"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 18, "q": "12月23日入库出库多少", "must": ["入库", "出库"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 19, "q": "现在结余多少件", "must": ["结余"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 20, "q": "12月23日川A23456拉了几袋", "must": ["川A23456"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 21, "q": "12月23日川A34567拉了几袋", "must": ["川A34567"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 22, "q": "12月22日川A23456拉了几袋", "must": ["没有发运记录"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 23, "q": "尾号9063的件在哪", "must": ["JT2610000000001"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 24, "q": "尾号1508的件在哪", "must": ["ST2610000000001"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 25, "q": "运单JT2610000000229在哪", "must": ["华东"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 26, "q": "261223-XN-1这袋几件", "must": ["12 件"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 27, "q": "261223-HN-1是哪条线的", "must": ["HN"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 28, "q": "261223-XN-4这袋什么状态", "must": ["集包"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 29, "q": "261223-HD-3这袋几件", "must": ["6 件"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 30, "q": "运单99999999999999在哪", "must": ["没有找到"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 31, "q": "尾号0000的件在哪", "must": ["没有找到"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 32, "q": "系统概览", "must": ["单据"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 33, "q": "各环节积压情况", "must": ["待复核"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 34, "q": "今天有异常吗", "must": ["异常"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 35, "q": "识别问题分析", "must": ["待复核"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 36, "q": "入库单情况", "must": ["入库单"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 37, "q": "今天天气怎么样", "must": ["成都"], "must_not": ["格口"], "tag": "rule"}
+{"id": 38, "q": "今天的操作日志", "must": ["操作"], "must_not": [], "tag": "rule", "expect_via": "rule"}
+{"id": 39, "q": "你好", "must": [], "must_not": [], "tag": "model"}
+{"id": 40, "q": "你能做什么", "must": ["知识库"], "must_not": [], "tag": "model"}
+{"id": 41, "q": "今天忙不忙", "must": [], "must_not": [], "tag": "model"}
+{"id": 42, "q": "有没有待复核的件", "must": ["待复核"], "must_not": [], "tag": "model"}
+{"id": 43, "q": "待复核有多少件", "must": ["10"], "must_not": [], "tag": "model"}
+{"id": 44, "q": "帮我写一句班前提醒的话", "must": [], "must_not": [], "tag": "model"}
+{"id": 45, "q": "破损件怎么处理", "must": ["拍照"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "破损件处理", "expect_via": "kb"}
+{"id": 46, "q": "无面单的件走什么流程", "must": ["隔离"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "无面单件处理", "expect_via": "kb"}
+{"id": 47, "q": "条码不可读怎么办", "must": ["复核员"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "条码不可读件", "expect_via": "kb"}
+{"id": 48, "q": "错分件怎么处理", "must": ["原格口"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "错分件处理", "expect_via": "kb"}
+{"id": 49, "q": "异常件分哪几类", "must": ["破损", "错分"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "异常分类", "expect_via": "kb"}
+{"id": 50, "q": "破损内件丢失怎么处理", "must": ["异常区"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "破损件处理", "expect_via": "kb"}
+{"id": 51, "q": "无面单件超过7天没人认领怎么办", "must": ["主管"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "无面单件处理", "expect_via": "kb"}
+{"id": 52, "q": "异常单多久提交主管审核", "must": ["24"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "破损件处理", "expect_via": "kb"}
+{"id": 53, "q": "滞留件怎么判定", "must": ["未转分拣"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "滞留的判定", "expect_via": "kb"}
+{"id": 54, "q": "暂存超时怎么判定", "must": ["2"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "滞留的判定", "expect_via": "kb"}
+{"id": 55, "q": "滞留超过3天要做什么", "must": ["组长"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "滞留件处理", "expect_via": "kb"}
+{"id": 56, "q": "滞留超过7天怎么处理", "must": ["主管"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "滞留件处理", "expect_via": "kb"}
+{"id": 57, "q": "超区件怎么处理", "must": ["转寄"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "超区件处理", "expect_via": "kb"}
+{"id": 58, "q": "连续两个班次没发运的袋怎么处理", "must": ["货位"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "暂存超时处理", "expect_via": "kb"}
+{"id": 59, "q": "袋牌号怎么生成", "must": ["日期"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "集包", "expect_via": "kb"}
+{"id": 60, "q": "袋牌用什么条码", "must": ["Code128"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "集包", "expect_via": "kb"}
+{"id": 61, "q": "封包后还能放件吗", "must_not": ["解封"], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "集包", "expect_via": "kb", "must_any": ["不得", "不能", "不可", "禁止", "不允许"]}
+{"id": 62, "q": "入区有什么规定", "must": ["货架"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "入区", "expect_via": "kb"}
+{"id": 63, "q": "发车时间有什么规定", "must": ["06:00"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "发运", "expect_via": "kb"}
+{"id": 64, "q": "发运车辆怎么估算", "must": ["每车"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "发运", "expect_via": "kb"}
+{"id": 65, "q": "段码未收录的包裹怎么落格", "must": ["人工"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "落格", "expect_via": "kb"}
+{"id": 66, "q": "发运后错发漏发怎么办", "must": ["异常"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "发运后", "expect_via": "kb"}
+{"id": 67, "q": "货车到达后拍照录入有什么时限", "must": ["30"], "must_not": [], "tag": "kb", "src": "收货作业规程", "src_sec": "责任与时限", "expect_via": "kb"}
+{"id": 68, "q": "卸车件数不一致怎么处理", "must": ["1%"], "must_not": [], "tag": "kb", "src": "收货作业规程", "src_sec": "到货与卸车", "expect_via": "kb"}
+{"id": 69, "q": "复核员有什么要求", "must": ["面单"], "must_not": [], "tag": "kb", "src": "收货作业规程", "src_sec": "人工复核", "expect_via": "kb"}
+{"id": 70, "q": "识别后什么情况会进待复核", "must": ["待复核"], "must_not": [], "tag": "kb", "src": "收货作业规程", "src_sec": "拍照与识别", "expect_via": "kb"}
+{"id": 71, "q": "员工手册对上班到岗有什么要求", "must": ["20"], "must_not": [], "tag": "kb", "src": "智能分拣中心员工手册", "src_sec": "班次与考勤", "expect_via": "kb"}
+{"id": 72, "q": "上岗前有什么要求", "must": ["培训"], "must_not": [], "tag": "kb", "src": "智能分拣中心员工手册", "src_sec": "上岗要求", "expect_via": "kb"}
+{"id": 73, "q": "作业纪律有哪些", "must": ["扫码"], "must_not": [], "tag": "kb", "src": "智能分拣中心员工手册", "src_sec": "作业纪律", "expect_via": "kb"}
+{"id": 74, "q": "发现设备冒烟怎么处理", "must": ["急停"], "must_not": [], "tag": "kb", "src": "智能分拣中心员工手册", "src_sec": "安全规范", "expect_via": "kb"}
+{"id": 75, "q": "交接班要核对什么", "must": ["清单"], "must_not": [], "tag": "kb", "src": "智能分拣中心员工手册", "src_sec": "班次与考勤", "expect_via": "kb"}
+{"id": 76, "q": "收货岗第一步做什么", "must": ["车牌"], "must_not": [], "tag": "kb", "src": "岗位 SOP 速查", "src_sec": "收货岗", "expect_via": "kb"}
+{"id": 77, "q": "复核岗怎么处理待复核件", "must": ["等待时长"], "must_not": [], "tag": "kb", "src": "岗位 SOP 速查", "src_sec": "复核岗", "expect_via": "kb"}
+{"id": 78, "q": "分拣岗遇到爆格怎么办", "must": ["换袋"], "must_not": [], "tag": "kb", "src": "岗位 SOP 速查", "src_sec": "分拣岗", "expect_via": "kb"}
+{"id": 79, "q": "集包岗袋满后做什么", "must": ["袋牌"], "must_not": [], "tag": "kb", "src": "岗位 SOP 速查", "src_sec": "集包岗", "expect_via": "kb"}
+{"id": 80, "q": "发运岗装车要核对什么", "must": ["封签"], "must_not": [], "tag": "kb", "src": "岗位 SOP 速查", "src_sec": "发运岗", "expect_via": "kb"}
+{"id": 81, "q": "主管岗班中看什么", "must": ["积压"], "must_not": [], "tag": "kb", "src": "岗位 SOP 速查", "src_sec": "主管岗", "expect_via": "kb"}
+{"id": 82, "q": "视频检测怎么抽帧", "must": ["24"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "常见问答", "expect_via": "kb"}
+{"id": 83, "q": "暂存区有哪些", "must": ["货位"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "暂存区说明", "expect_via": "kb"}
+{"id": 84, "q": "识别失败会怎样", "must": ["复核台"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "常见问答", "expect_via": "kb"}
+{"id": 85, "q": "段码查不到怎么办", "must": ["待定区"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "常见问答", "expect_via": "kb"}
+{"id": 86, "q": "照片会一直保留吗", "must": ["30"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "常见问答", "expect_via": "kb"}
+{"id": 87, "q": "准确率怎么算", "must": ["上游"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "常见问答", "expect_via": "kb"}
+{"id": 88, "q": "收到上游信息表后怎么对账", "must": ["漏识别"], "must_not": [], "tag": "kb", "src": "实际使用说明", "src_sec": "上游信息表与对账", "expect_via": "kb"}
+{"id": 89, "turns": ["运单JT2610000000229在哪", "它的收件人是谁"], "must": ["刘洋"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 90, "turns": ["运单JT2610000000229在哪", "它在哪个格口"], "must": ["52"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 91, "turns": ["尾号9063的件在哪", "它到哪一步了"], "must": ["已发运"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 92, "turns": ["尾号9063的件在哪", "它的段码是多少"], "must": ["110-B5-66571"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 93, "turns": ["261223-XN-1这袋几件", "这袋里有哪些运单号"], "must": ["ZT2610000000191"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 94, "turns": ["261223-XN-1这袋几件", "这袋是什么状态"], "must": ["已入区"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 95, "turns": [{"q": "12月23日到多少件", "must": ["138"]}, {"q": "那12月22日呢", "must": ["122"]}, {"q": "那12月21日呢", "must": ["114"]}], "must": ["114"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 96, "turns": ["早班需要几辆车", "那晚班呢"], "must": ["晚班", "22 件"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 97, "turns": ["12月23日川A23456拉了几袋", "那川A34567呢"], "must": ["川A34567", "26 件"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 98, "turns": ["哪个班次待发的袋最多", "那午班呢"], "must": ["午班", "0 袋"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 99, "turns": ["早班要发几个袋", "那午班呢"], "must": ["午班", "0 袋"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 100, "turns": ["有哪些袋积压超过2小时", "那261223-XN-1这袋几件", "这袋里有哪些运单号"], "must": ["ZT2610000000191"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 101, "turns": ["运单JT2610000000229在哪", "查一下"], "must": ["52"], "must_not": [], "tag": "multi", "expect_via": "rule"}
+{"id": 102, "turns": ["滞留超过3天要做什么", "那超过7天呢"], "must": ["主管"], "must_not": [], "tag": "kb", "src": "滞留件与超区件处理规程", "src_sec": "滞留件处理", "expect_via": "kb"}
+{"id": 103, "turns": ["破损件怎么处理", "那无面单的呢"], "must": ["隔离"], "must_not": [], "tag": "kb", "src": "异常件处理规程", "src_sec": "无面单件处理", "expect_via": "kb"}
+{"id": 104, "turns": ["袋牌号怎么生成", "那袋牌用什么条码"], "must": ["Code128"], "must_not": [], "tag": "kb", "src": "分拣集包与发运规程", "src_sec": "集包", "expect_via": "kb"}
