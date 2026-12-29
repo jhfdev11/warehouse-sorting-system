@@ -60,6 +60,9 @@ def _compile_pattern(env_name: str, default: str) -> re.Pattern:
 
 RE_SEG_STRONG = _compile_pattern(
     "WAREHOUSE_SEG_STRONG_RE", r"^\d{3}-[A-Z]\d{3}-(?:\d{2}|\d{2}[A-Z0-9]{3})$")
+# “形似标准三段码”的前缀（3 位 + 字母开头 4 位 + 第三段开头），用来挡掉 OCR 漏读尾段的残缺标准码
+# （如 202-V268-0008，真值是 202-V268-00008，少读一个 0）。放宽档不收这种。
+RE_SEG_STRONG_LIKE = re.compile(r"^\d{3}-[A-Z]\d{3}-")
 # 与 backend/db.py 的 SEG_OK 一致：段码格式合法的底线
 RE_SEG_VALID = _compile_pattern(
     "WAREHOUSE_SEG_VALID_RE", r"^\d{3}-[A-Z0-9]{1,8}(-[A-Z0-9]{1,10})?(\[[0-9]+\])?$")
@@ -82,6 +85,13 @@ def _env_float(name: str, default: float) -> float:
         return float(os.getenv(name, "") or default)
     except (TypeError, ValueError):
         return default
+
+
+def _env_flag(name: str, default: bool = False) -> bool:
+    raw = (os.getenv(name) or "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on")
 
 
 def turbo_carriers() -> set[str]:
@@ -166,6 +176,28 @@ RE_PHONE = re.compile(r"(?<!\d)(1[3-9]\d{9})(?!\d)")
 RE_NAME = re.compile(r"([\u4e00-\u9fa5]{1,2}\*{1,3})")
 RE_ITEM = re.compile(r"(.+?)\s*\*\s*(\d+)\s*件")
 RE_PROVINCE = re.compile(r"(省|自治区|北京市|上海市|天津市|重庆市)")
+
+
+def pick_fast_segment(cands, relax: bool = True):
+    """turbo 段码快路径单遍挑选：返回 (段码, 置信度)，挑不出返回 ("", 0.0)。
+
+    cands: [(段码, 置信度, 是否标准三段码, 是否无重叠框)]。
+    优先取唯一的标准三段码；没有标准候选时，relax=True 走放宽档：
+    只接受唯一一个“无重叠框 + 格式合法（RE_SEG_VALID）”且不是“残缺标准码
+    （RE_SEG_STRONG_LIKE，如 202-V268-0008）”的候选。并列候选一律不猜。
+    """
+    strong = {c[0] for c in cands if c[2]}
+    if len(strong) == 1:
+        seg = next(iter(strong))
+        return seg, max((c[1] for c in cands if c[0] == seg), default=0.0)
+    if strong or not relax:
+        return "", 0.0
+    valid = {c[0] for c in cands
+             if c[3] and RE_SEG_VALID.match(c[0]) and not RE_SEG_STRONG_LIKE.match(c[0])}
+    if len(valid) != 1:
+        return "", 0.0
+    seg = next(iter(valid))
+    return seg, max((c[1] for c in cands if c[0] == seg), default=0.0)
 
 
 def imread(path: Path):
@@ -686,8 +718,12 @@ class Recognizer:
     def _rec_fast_segment(self, img, box):
         """turbo 段码快路径：只裁 YOLO 框紧图，跳过 det/cls 直接 rec。
 
-        原图和增强图各读一遍，只有两遍都拿到同一个标准三段码、置信度过门且没有
-        并列强候选时才采信；否则返回空，由调用方走原来的 det+cls+rec ROI 流程。
+        原图和增强图各读一遍，两遍必须拿到同一个段码、置信度过门才采信；否则返回空，
+        由调用方走原来的 det+cls+rec ROI 流程。
+        候选先取标准三段码（RE_SEG_STRONG）且唯一的一个；没有标准三段码时退回放宽档
+        （WAREHOUSE_TURBO_SEG_RELAX，默认开）：接受唯一一个“无重叠框 + 格式合法
+        （RE_SEG_VALID）”的候选，如 822-00-120 / 124-511-00882。放宽只放宽格式，
+        仍要求原图/增强两遍独立读数一致、置信度过门、无并列候选，避免白跑完整 ROI。
         """
         x1, y1, x2, y2 = box
         bw, bh = max(1, x2 - x1), max(1, y2 - y1)
@@ -704,13 +740,10 @@ class Recognizer:
                 got += self._segment_candidates(rec_only_read(self.ocr, view))
             return got
 
+        relax = _env_flag("WAREHOUSE_TURBO_SEG_RELAX", True)
+
         def _accepted(cands):
-            strong = {c[0] for c in cands if c[2]}
-            if len(strong) != 1:
-                return "", 0.0
-            seg = next(iter(strong))
-            conf = max((c[1] for c in cands if c[0] == seg), default=0.0)
-            return seg, conf
+            return pick_fast_segment(cands, relax)
 
         seg0, conf0 = _accepted(_scan(patch))
         if not seg0:

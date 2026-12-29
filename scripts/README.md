@@ -4,7 +4,7 @@
 |---|---|
 | `check_env.py` | 环境自检：Python、依赖、权重、知识库、.env、端口、API |
 | `verify_all.py` | 统一回归校验（49 项）：货位占用、取件核销、发运排除 demo、复扫更新、集包路线、流水留痕、派车容量、低置信映射、交接单段码、字段补全原子更新、段码置信度门、按承运商选档、隐私访问控制/脱敏、承运商 http 回环、备份与压测工具 |
-| `verify_vision.py` | 视觉侧校验（22 项）：承运商推断、规则表覆盖、正则覆盖、turbo 白名单、门阈值、大图上限；`--images 目录 --limit N` 可统计档位分布 |
+| `verify_vision.py` | 视觉侧校验（28 项）：承运商推断、规则表覆盖、正则覆盖、turbo 白名单、门阈值、段码快路径放宽档、大图上限；`--images 目录 --limit N` 可统计档位分布 |
 | `bench_segment_roi.py` | full / fast / turbo 的段码结果、单号与耗时对比 |
 | `enrich_pending.py` | 离线补全待处理单据的收件人/电话/地址 |
 | `import_carrier_data.py` | 导入承运商到件数据 |

@@ -22,6 +22,7 @@ from vision.recognize import (  # noqa: E402
     biz_no_probable,
     carrier_of_biz,
     fit_image,
+    pick_fast_segment,
     turbo_eligible,
 )
 
@@ -119,6 +120,24 @@ def main():
             os.environ.pop("WAREHOUSE_TURBO_SEG_CONF_MIN", None)
         else:
             os.environ["WAREHOUSE_TURBO_SEG_CONF_MIN"] = old_conf
+
+    # 段码快路径放宽档：标准码优先；无标准码时收唯一合法候选，但挡掉残缺标准码与并列候选
+    C = lambda seg, conf=0.95, strong=False, clean=True: (seg, conf, strong, clean)
+    check("段码快路径：唯一标准三段码直接收",
+          pick_fast_segment([C("172-Y777-00041", strong=True)]) == ("172-Y777-00041", 0.95))
+    check("段码快路径：放宽档收唯一合法非标准候选",
+          pick_fast_segment([C("822-00-120")]) == ("822-00-120", 0.95)
+          and pick_fast_segment([C("124-511-00882", 0.99)]) == ("124-511-00882", 0.99))
+    check("段码快路径：放宽档可关（环境变量语义）",
+          pick_fast_segment([C("822-00-120")], relax=False) == ("", 0.0))
+    check("段码快路径：残缺标准码不收（交回完整 ROI）",
+          pick_fast_segment([C("202-V268-0008")]) == ("", 0.0))
+    check("段码快路径：并列标准候选不猜",
+          pick_fast_segment([C("172-Y777-00041", strong=True), C("172-Y777-00042", strong=True)])
+          == ("", 0.0))
+    check("段码快路径：并列/有重叠框合法候选不收",
+          pick_fast_segment([C("822-00-120"), C("822-00-121")]) == ("", 0.0)
+          and pick_fast_segment([C("822-00-120", clean=False)]) == ("", 0.0))
 
     old_side = os.environ.get("WAREHOUSE_IMAGE_MAX_SIDE")
     try:
