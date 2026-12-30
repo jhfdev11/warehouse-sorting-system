@@ -1144,6 +1144,19 @@ def upload_file(name: str):
     return FileResponse(str(path))
 
 
+@app.get("/static/samples/{name}", include_in_schema=False)
+def sample_file(name: str):
+    """仓库自带的示例图片（如到车核对弹窗里的随车单），随代码入库，不依赖本地上传目录。"""
+    import re as _re
+
+    if not _re.fullmatch(r"[0-9A-Za-z_-]+\.(png|jpg|jpeg)", name):
+        raise HTTPException(404, "文件不存在")
+    path = STATIC_DIR / "samples" / name
+    if not path.exists():
+        raise HTTPException(404, "文件不存在")
+    return FileResponse(str(path))
+
+
 @app.get("/api/water-level")
 def water_level(zone: str = "") -> dict[str, Any]:
     return db.water_level(zone)

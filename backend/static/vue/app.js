@@ -4284,8 +4284,8 @@ const FlowDemoView = {
         <div class="row"><b>到车核对 · 随车单</b><span class="tag">{{ arrivalConfirmed ? "已核对" : "待核对" }}</span>
           <button class="demo-x" style="margin-left:auto" @click="showArrival = false">关闭</button></div>
         <div style="margin-top:12px;display:flex;gap:10px;align-items:flex-start">
-          <a href="/static/uploads/trip_note_01.jpg" target="_blank" style="flex:0 0 150px">
-            <img src="/static/uploads/trip_note_01.jpg" style="width:150px;height:100px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0">
+          <a href="/static/samples/trip_note_01.jpg" target="_blank" style="flex:0 0 150px">
+            <img src="/static/samples/trip_note_01.jpg" style="width:150px;height:100px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0">
           </a>
           <div class="sub" style="margin:0">实体随车单原件：点图可看大图，核对封签和件数后再卸车。</div>
         </div>
