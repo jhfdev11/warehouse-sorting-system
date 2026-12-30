@@ -13,12 +13,25 @@ vision 层还有第二道白名单门兜底。中通因 turbo 段码一致性不
 from __future__ import annotations
 
 import os
+import re
 
 CARRIER_ALIAS = {
     "极兔": "JT", "中通": "ZTO", "圆通": "YTO", "申通": "STO",
     "顺丰": "SF", "韵达": "YD", "京东": "JD", "EMS": "EMS",
 }
 VALID_MODES = ("full", "fast", "turbo")
+
+
+def clean_scanned_biz(raw: str) -> str:
+    """整理扫码枪输入的运单号：去掉回车/空格等控制字符，转大写；格式明显不对返回空。
+
+    扫码枪通常是键盘口（HID），会把换行、Tab 一起打进输入框；部分型号还会带前缀字符。
+    只保留字母数字，要求 10~24 位且至少 8 位数字，再交给视觉层做完整标准号校验。
+    """
+    s = re.sub(r"[^A-Za-z0-9]", "", str(raw or "")).upper()
+    if not (10 <= len(s) <= 24) or sum(ch.isdigit() for ch in s) < 8:
+        return ""
+    return s
 
 
 def norm_carrier_key(name: str) -> str:

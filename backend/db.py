@@ -601,6 +601,8 @@ def _decide_status(conn, result: dict[str, Any], carrier: str) -> tuple[str, str
         return "pending_review", "段码区域过糊（清晰度 " + str(int(float(seg_sharp))) + "），建议重拍局部"
 
     for check in result.get("checks") or []:
+        if check.get("rule") == "barcode_vs_scanner" and not check.get("ok"):
+            return "pending_review", check.get("msg") or "扫码单号与图片条码不一致，需人工确认"
         if check.get("rule") == "barcode_vs_ocr" and not check.get("ok"):
             return "pending_review", "条码与 OCR 不一致，需人工确认"
         if check.get("rule") == "segment_ambiguous" and not check.get("ok"):

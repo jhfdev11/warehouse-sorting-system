@@ -615,6 +615,41 @@ def batch_ops():
           st2["failed"] == 1 and st2["error_rate"] == 0.5
           and st2["sample_errors"] == ["HTTP 500"], f"{st2}")
 
+    # 5. 目标方案接线：.env 注入 os.environ、扫码单号清洗、扫码与图片条码冲突转复核
+    tmp_env = Path(tempfile.mktemp(suffix=".env"))
+    try:
+        tmp_env.write_text("WAREHOUSE_TEST_LOAD_FLAG=from_file\nWAREHOUSE_TEST_KEEP=file\n",
+                           encoding="utf-8")
+        os.environ["WAREHOUSE_TEST_KEEP"] = "env"
+        os.environ.pop("WAREHOUSE_TEST_LOAD_FLAG", None)
+        n_loaded = settings.load_env_file(tmp_env)
+        check("配置：.env 注入 os.environ 且不覆盖已有环境变量",
+              os.environ.get("WAREHOUSE_TEST_LOAD_FLAG") == "from_file"
+              and os.environ.get("WAREHOUSE_TEST_KEEP") == "env" and n_loaded >= 1,
+              f"loaded={n_loaded}")
+    finally:
+        os.environ.pop("WAREHOUSE_TEST_KEEP", None)
+        os.environ.pop("WAREHOUSE_TEST_LOAD_FLAG", None)
+        tmp_env.unlink(missing_ok=True)
+
+    check("扫码单号：去空白转大写、格式不对返回空",
+          recognize_mode.clean_scanned_biz(" jt0012610715072\r\n ") == "JT0012610715072"
+          and recognize_mode.clean_scanned_biz("12345") == ""
+          and recognize_mode.clean_scanned_biz("") == "")
+
+    p = new_db()
+    try:
+        res = make_scan_fix("SCAN-SCAN-1", "JT0012610715072", segment="370-X482-00027", carrier="极兔")
+        res["checks"] = [{"rule": "barcode_vs_scanner", "ok": False,
+                          "msg": "扫码单号 JT0019999999999 与图片条码 JT0012610715072 不一致"}]
+        sid, _created, status = db.save_scan(res, db_path=p)
+        row = db.get_scan(sid, db_path=p) or {}
+        note = str(row.get("note") or "")
+        check("扫码与图片条码不一致 → 转待复核并记录原因",
+              status == "pending_review" and "不一致" in note, f"{status} / {note}")
+    finally:
+        os.unlink(p)
+
 
 def main():
     batch_bugs()

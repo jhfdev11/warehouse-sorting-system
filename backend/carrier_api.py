@@ -25,6 +25,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+try:
+    import settings  # noqa: F401  # 触发 backend/.env 注入 os.environ（脚本单独导入时也生效）
+except Exception:
+    pass
+
 ROOT = Path(__file__).resolve().parent.parent
 
 _ALIASES = {

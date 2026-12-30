@@ -3,6 +3,8 @@
 厂内成品仓的收货与分拣：拍照识别面单 → 按段码落格 → 同路线集包 → 按班次发运，
 全程可追溯，并提供网页问答助手。
 
+- 目标部署：**固定工位相机 + 扫码器**。扫码器读运单号条码，视觉只读分拣必需的**段码**（印刷文字），
+  收件人/电话/地址按运单号从承运商电子面单/网点到件数据补全；条码视觉解码与整图 OCR 仅作兜底
 - 识别：YOLOv8 检测运单号/条码/段码，zxing 解码条码，RapidOCR 读文字
 - 分拣：段码映射到大区，格口落格，集包生成袋牌（Code128），按"大区-货架-货位"入区
 - 货位：收货暂存位（shelves，XN-R1-03）与入区暂存位（bag_slots，B-XN-R1-03）分表，各自 288 个，互不抢占
@@ -10,6 +12,26 @@
 - 发运管理：车辆档案、按车查询、装车清单打印、进出存流水
 - 主管视图：在岗查询（谁在班、最近操作、一键拨号）
 - 助手：规则直查 + Qdrant 知识库检索 + LangGraph 工具调用（SSE 流式）
+
+## 目标部署形态：固定工位相机 + 扫码器
+
+线上主链路只认分拣必需字段（运单号 + 段码），其余字段走外部权威来源：
+
+1. **扫码器读运单号**：键盘口或串口扫码器把单号作为 `scanned_biz_no` 传给 `POST /api/recognize/photo`；
+   识别层不再解图上条码、也不 OCR 运单号框（省 0.1~0.6 秒），只做一次约 5ms 的原生解码交叉核对。
+   扫错件/贴错标会标记 `barcode_vs_scanner`，直接转待复核，不自动放行。
+2. **相机只读段码**：固定相机拍照，YOLOv8 定位段码框，RapidOCR 只读段码 ROI，校验置信度/清晰度/
+   两次读数一致性；极兔 JT 走扫码极速路径，中通/圆通暂走 fast 兜底（段码 ROI 一致性仍在验证）。
+3. **收件人/电话/地址**：不在线上用 OCR 读。入库后按运单号查承运商电子面单/网点到件数据
+   （`WAREHOUSE_CARRIER_API_PROVIDER=mock/http`，`backend/carrier_api.py`），或用
+   `scripts/import_carrier_data.py` 导入到件清单；字段优先级 **人工复核 > 承运商接口 > OCR 兜底**。
+4. **整图 OCR 的 fast/full 是兜底路径**：用于接口查不到字段时的离线补全、以及扫码/段码校验不过时的重识别，
+   不代表线上主链路。
+
+实测（RTX 4060，极兔 30 张同图配对）：turbo 视觉解条码 p50 308ms、平均 609ms；扫码单号极速路径
+p50 228ms、平均 404ms（p95 2625→1724ms），段码与运单号 30/30 一致、30/30 无反退回退；
+扫码单号与图片条码不一致时正确标记 `barcode_vs_scanner` 转复核。复现：
+`python scripts/bench_scanner.py --images D:/datasets/CourierManifest-3C/JT --limit 30`。
 
 ## 近期功能更新（2026-12-03）
 
@@ -80,7 +102,9 @@
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r backend/requirements.txt
-copy backend\.env.example backend\.env    # 填入 SILICONFLOW_API_KEY
+pip install -r vision/requirements.txt   # 视觉识别依赖（opencv / rapidocr / ultralytics / torch / zxing）
+copy backend\.env.example backend\.env    # 填入 SILICONFLOW_API_KEY；演示默认已开方案 C（mock 接口）
+copy backend\carrier_mock.example.json backend\carrier_mock.json   # 演示数据；接真实承运商接口改 http，不用可删
 python backend/init_mysql.py             # 首次：建库 + 建表 + 种子（要求 MySQL 已启动）
 python backend/rag_ingest.py             # 首次/改规程后：建知识库向量库（需 SILICONFLOW_API_KEY）
 cd backend && python api.py
@@ -110,13 +134,13 @@ python backend/init_mysql.py
 - YOLO 检测：torch CUDA 版，自动 device=0
 - OCR：需要 onnxruntime-gpu（CUDA 12 + cuDNN 9）
 
-安装：
+安装（`vision/requirements.txt` 已包含，GPU 版为 `onnxruntime-gpu==1.20.2`）：
 
-    pip install onnxruntime-gpu==1.20.2
+    pip install -r vision/requirements.txt
 
-没有 GPU 时自动回退 CPU，功能不变但慢（每张约 10 秒）。
+没有 GPU 时把 `onnxruntime-gpu` 换成 `onnxruntime`，功能不变但慢（每张约 10 秒）。
 
-实测 RTX 4060（同集 60 张热态，2026-12-22 优化后）：极兔 turbo 档 p50 约 0.13 秒、平均约 0.30 秒（只查条码 + 段码 ROI，段码/运单号框跳过 OCR 的 det/cls，两遍一致才采信）；fast 档约 0.6～0.7 秒（中通默认走 fast，turbo 段码一致性 35/40 不足以放行）；full 档约 1.0～1.3 秒；圆通大图配 fast（p50 约 1.3 秒）。
+实测 RTX 4060（同集 60 张热态，2026-12-22 优化后）：极兔 turbo 档 p50 约 0.13 秒、平均约 0.30 秒（只查条码 + 段码 ROI，段码/运单号框跳过 OCR 的 det/cls，两遍一致才采信）；fast 档约 0.6～0.7 秒（中通默认走 fast，turbo 段码一致性 35/40 不足以放行）；full 档约 1.0～1.3 秒；圆通大图配 fast（p50 约 1.3 秒）。以上是**不带扫码单号的视觉兜底路径**；扫码器给单号时走扫码极速路径（只读段码 ROI，见上文实测）。
 
 ## 群机器人（可选）
 

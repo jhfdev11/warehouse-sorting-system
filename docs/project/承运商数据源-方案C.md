@@ -110,3 +110,20 @@ phone/mobile/tel、address/addr、carrier/company；手机号统一成 11 位或
 - `http` 适配分支已用本地回环 HTTP 服务实测（不是只测 mock 文件）：字段提取与手机号清洗、`Authorization: Bearer <key>`、查询串 `{biz_no}`/`{carrier}`、500 返回 None 不抛异常、超时约 1 个 timeout 快速失败；见 `scripts/verify_all.py` 的 `batch_ops`（4 项）。
 - 审计日志目标里的手机号写入前打码；面单原图与快照静态路径改为需登录访问；原图保留期（默认 30 天，仅清已放行件）见 `docs/project/隐私与运维说明.md`。
 - 真实快递开放平台仍未联调（无账号）；签名/鉴权在 `carrier_api._http_lookup` 按文档补。
+
+## 10. 2026-12-30：扫码输入接线 + `.env` 开关生效 + 演示默认
+
+- **扫码器输入**：`/api/recognize/photo` 新增 `scanned_biz_no`（兼容 `biz_no`）。扫码器（键盘口/串口）给出运单号后，
+  极兔件走扫码极速路径：不再解图上条码、不 OCR 运单号框，只读段码 ROI；同时做一次原生条码交叉核对，
+  扫错件时记 `barcode_vs_scanner=False` 转待复核（不自动放行，也不会被回退结果覆盖）。
+- **配置真正生效**：此前 `.env` 只有 `settings.py` 的常量读，`carrier_api.py`、`recognize_mode.py`、`api.py` 的
+  `os.getenv` 开关写进 `.env` 不生效（例如 `WAREHOUSE_CARRIER_API_PROVIDER=mock` 写了也一直是 off）。
+  现导入 `settings.py` 时把 `.env` 注入 `os.environ`（不覆盖已有环境变量），`api.py` 最先导入它。
+- **演示默认**（`.env.example` 与本地 `.env`）：`WAREHOUSE_RECOGNIZE_MODE=fast`、
+  `WAREHOUSE_RECOGNIZE_MODE_MAP=极兔:turbo,中通:fast,圆通:fast`、`WAREHOUSE_CARRIER_API_PROVIDER=mock`、
+  `WAREHOUSE_ASYNC_ENRICH=1`。接口把收件人+电话填齐时 worker 直接 done，不跑 full、不抢 GPU；
+  真实接口改 `http` 并填 URL/KEY，正式线高吞吐可把异步补全设 0 用离线脚本。
+- **文档口径**：README 顶部与新增「目标部署形态：固定工位相机 + 扫码器」写明主链路只读运单号 + 段码，
+  收件人/电话/地址走承运商接口/到件清单，字段优先级 人工复核 > 接口 > OCR；fast/full 整图 OCR 只是兜底路径。
+- **仍未做**：扫码器接入的现场工作台页面（键盘口扫码框自动聚焦/回车即拍照上传）还没做，当前是接口级支持；
+  真实承运商平台（快递100/网点系统）仍未联调，mock/http 适配已就绪。

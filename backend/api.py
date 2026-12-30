@@ -34,6 +34,7 @@ try:
 except ImportError as exc:  # 没装依赖时给一句人话，而不是一堆红字
     raise SystemExit("缺少依赖，请先执行：pip install -r backend/requirements.txt") from exc
 
+import settings  # 先导入：把 backend/.env 注入 os.environ（后面的 os.getenv 开关才生效）
 import assistant
 import auth
 import carrier_api
@@ -45,7 +46,6 @@ import privacy
 import recognize_mode
 import geo
 import reminders
-import settings
 import suggest
 
 # 启动时确保表结构最新（老库会自动补列、补分拣相关表、建账号表）
@@ -677,7 +677,8 @@ def _fast_result_ok(result: dict[str, Any]) -> bool:
     if seg.count("-") < 1:
         return False
     for c in result.get("checks") or []:
-        if c.get("rule") in {"barcode_vs_ocr", "segment_ambiguous", "segment_short", "segment_conf"} and not c.get("ok"):
+        if c.get("rule") in {"barcode_vs_ocr", "barcode_vs_scanner", "segment_ambiguous",
+                             "segment_short", "segment_conf"} and not c.get("ok"):
             return False
     return True
 
@@ -1017,14 +1018,24 @@ def recognize_photo(payload: dict[str, Any], request: Request) -> dict[str, Any]
     path = up_dir / name
     path.write_bytes(raw)
 
+    # 固定相机 + 扫码器：扫码器把运单号作为 scanned_biz_no（也兼容 biz_no）传进来；
+    # 单号合法且在白名单时，识别层直接走扫码极速路径（不再解图上条码，只读段码 ROI）。
+    raw_scanned = str(payload.get("scanned_biz_no") or payload.get("biz_no") or "").strip()
+    scanned_biz = recognize_mode.clean_scanned_biz(raw_scanned)
     used_mode = _recognition_mode(str(payload.get("carrier") or ""))
     _fg_begin()
     try:
-        result = _recognizer()(path, mode=used_mode)
+        result = _recognizer()(path, mode=used_mode, biz_no_hint=scanned_biz)
         # turbo 内部校验门已处理回退：先试 fast（fallback_mode=fast），fast 也不过才升级 full；
         # 这里按最终实际走的档位记账，不再重复跑 full。
-        if result.get("mode") == "turbo_fallback":
+        if any(c.get("rule") == "barcode_vs_scanner" and not c.get("ok")
+               for c in result.get("checks") or []):
+            # 扫码与图片条码冲突：保留结果转复核，不重跑 full 把扫码单号覆盖掉
+            used_mode = "turbo"
+        elif result.get("mode") == "turbo_fallback":
             used_mode = str(result.get("fallback_mode") or "full")
+        elif result.get("mode") == "turbo":
+            used_mode = "turbo"
         elif used_mode in ("fast", "turbo") and not _fast_result_ok(result):
             used_mode = "full"
             result = _recognizer()(path, mode="full")
@@ -1037,7 +1048,8 @@ def recognize_photo(payload: dict[str, Any], request: Request) -> dict[str, Any]
     header = result.get("header") or {}
     fields = {k: (v or {}).get("value", "") for k, v in header.items()}
     PROBLEM_RULES = {"segment_short", "segment_ambiguous", "segment_conf", "image_sharp",
-                     "segment_sharp", "barcode_vs_ocr", "biz_no_found", "segment_found"}
+                     "segment_sharp", "barcode_vs_ocr", "barcode_vs_scanner",
+                     "biz_no_found", "segment_found"}
     problems = [c.get("msg") or c.get("rule") for c in (result.get("checks") or [])
                 if not c.get("ok") and c.get("rule") in PROBLEM_RULES]
     out: dict[str, Any] = {
@@ -1046,8 +1058,13 @@ def recognize_photo(payload: dict[str, Any], request: Request) -> dict[str, Any]
         "quality": result.get("quality"),
         "problems": problems,
         "latency_ms": (result.get("latency_ms") or {}).get("total"),
+        "biz_no_source": result.get("biz_no_source") or "",
         "saved": None,
     }
+    if scanned_biz:
+        out["scanned_biz_no"] = scanned_biz
+    elif raw_scanned:
+        out["scanner_warning"] = "扫码单号格式不合法，已按图片识别"
 
     if payload.get("create"):
         try:

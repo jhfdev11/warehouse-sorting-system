@@ -144,8 +144,8 @@ def fast_result_ok(result: dict) -> bool:
     if seg.count("-") < 1:
         return False
     for c in result.get("checks") or []:
-        if c.get("rule") in {"barcode_vs_ocr", "segment_ambiguous", "segment_short",
-                             "segment_conf", "segment_sharp"} and not c.get("ok"):
+        if c.get("rule") in {"barcode_vs_ocr", "barcode_vs_scanner", "segment_ambiguous",
+                             "segment_short", "segment_conf", "segment_sharp"} and not c.get("ok"):
             return False
     return True
 
@@ -885,11 +885,17 @@ class Recognizer:
         h, w = img.shape[:2]
         return img[max(0, y1 - pad):min(h, y2 + pad), max(0, x1 - pad):min(w, x2 + pad)]
 
-    def _turbo(self, image_path: str | Path) -> dict:
+    def _turbo(self, image_path: str | Path, biz_no_hint: str = "") -> dict:
         """极速分拣模式：只读条码和段码，不跑整图 OCR。
 
-        只返回分拣必需字段，receiver/phone/address 为空，partial=True。
-        用于吞吐测试，不替代 full 的完整字段识别。
+        固定相机 + 扫码器方案里，扫码器已经给出运单号（biz_no_hint）：
+        - 直接采信扫码单号，跳过图上条码的完整解码与运单号框 OCR（省 0.1~0.6s）；
+        - 只对图上条码做一次原生快解（约 5ms）交叉核对，扫错件/贴错标会标
+          barcode_vs_scanner 不一致，交复核而不是自动放行；
+        - 段码仍走段码 ROI OCR（印刷文字，硬件扫码枪读不了）。
+
+        没给扫码单号时行为与原来一致。只返回分拣必需字段，
+        receiver/phone/address 为空，partial=True。
         """
         t0 = time.time()
         path = Path(image_path)
@@ -900,6 +906,10 @@ class Recognizer:
         boxes = self.detect(img)
         detect_ms = int((time.time() - _t_det) * 1000)
         by_cls = {c: [b for b in boxes if b["cls"] == c] for c in CLASSES}
+
+        hint = re.sub(r"\s+", "", str(biz_no_hint or "")).upper()
+        hint = hint if biz_no_probable(hint) else ""
+        barcode_conflict = ""
 
         # 1) 条码：先快速解码；读空/不完整再补完整解码（困难图要多花 0.1~0.6s）；
         #    仍不行才 OCR 运单号框。中通是纯数字条码（764...），圆通是 R02TYT...，
@@ -915,13 +925,28 @@ class Recognizer:
         def _has_valid():
             return any(biz_no_probable(x) for x in raw_codes)
 
-        for b in by_cls["Barcode"]:
-            _add(self.read_barcode_fast(self.crop(img, b["box"], pad=12)))
-        if not _has_valid():
-            for b in by_cls["Barcode"]:
-                _add(self.read_barcode(self.crop(img, b["box"], pad=12)))
-                if _has_valid():
+        barcode_valid = False
+        if hint:
+            raw_codes.append(hint)
+            # 只做原生快解交叉核对，不做增强/OCR：读不出不阻断，读出不同标准号才算冲突
+            for b in by_cls["Barcode"][:3]:
+                got = (self.read_barcode_fast(self.crop(img, b["box"], pad=12)) or "").strip().upper()
+                if not got or got == hint:
+                    continue
+                if norm_digits(got) and norm_digits(got) == norm_digits(hint):
+                    continue
+                if biz_no_probable(got) and biz_no_complete(got):
+                    barcode_conflict = got
                     break
+        else:
+            for b in by_cls["Barcode"]:
+                _add(self.read_barcode_fast(self.crop(img, b["box"], pad=12)))
+            if not _has_valid():
+                for b in by_cls["Barcode"]:
+                    _add(self.read_barcode(self.crop(img, b["box"], pad=12)))
+                    if _has_valid():
+                        break
+            barcode_valid = _has_valid()
 
         # 2) 条码仍没拿到完整标准号才 OCR 运单号框（原图 + 增强各一次）
         #    turbo 只需要单行文字：先跳过 det/cls 直接 rec；读不到才退回完整 OCR 兜底。
@@ -959,7 +984,8 @@ class Recognizer:
 
         # 2.5) 只有验证过版式的承运商才进极速段码路径；条码没解出或不认识的单号
         #      直接跳过 ROI OCR 回退 full，省掉一次白跑的 OCR（也避免圆通等版式误放行）。
-        biz_no = next((c for c in raw_codes if biz_no_probable(c)), "")
+        biz_no = hint or next((c for c in raw_codes if biz_no_probable(c)), "")
+        biz_no_source = "scanner" if hint else ("barcode" if barcode_valid else ("ocr" if biz_no else ""))
         can_turbo = bool(biz_no) and turbo_eligible(biz_no)
 
         # 3) 段码：只裁段码 ROI 做 OCR，不走整图；原图与增强图各读一遍做交叉确认
@@ -982,6 +1008,9 @@ class Recognizer:
             {"rule": "receiver_found", "ok": False, "msg": "turbo 模式不识别"},
             {"rule": "phone_found", "ok": False, "msg": "turbo 模式不识别"},
         ]
+        if barcode_conflict:
+            checks.append({"rule": "barcode_vs_scanner", "ok": False,
+                           "msg": f"扫码单号 {biz_no} 与图片条码 {barcode_conflict} 不一致"})
         if segment:
             conf_min = _env_float("WAREHOUSE_TURBO_SEG_CONF_MIN", DEFAULT_TURBO_SEG_CONF)
             sharp_min = _env_float("WAREHOUSE_TURBO_SEG_SHARP_MIN", DEFAULT_TURBO_SEG_SHARP)
@@ -1001,8 +1030,10 @@ class Recognizer:
             "image_path": str(path),
             "partial": True,
             "mode": "turbo",
+            "biz_no_source": biz_no_source,
+            "scanned_biz_no": hint,
             "header": {
-                "biz_no": field(biz_no, 0.9 if biz_no else 0.0, [], "barcode" if biz_no else ""),
+                "biz_no": field(biz_no, 0.9 if biz_no else 0.0, [], biz_no_source if biz_no else ""),
                 "doc_date": field(datetime.now().strftime("%Y-%m-%d")),
                 "receiver": field("", 0.0),
                 "phone": field("", 0.0),
@@ -1023,26 +1054,38 @@ class Recognizer:
         }
 
     # ---------- 主流程 ----------
-    def __call__(self, image_path: str | Path, mode: str = "full") -> dict:
+    def __call__(self, image_path: str | Path, mode: str = "full", biz_no_hint: str = "") -> dict:
         """mode: full（正反各读一遍，默认、最稳）/ auto（单遍，快但不稳）/ fast（条码优先，跳过重复 OCR）
-        / turbo（极兔/中通等白名单承运商走极速路径，只读单号+段码）"""
-        if mode == "turbo":
+        / turbo（极兔/中通等白名单承运商走极速路径，只读单号+段码）
+
+        biz_no_hint：扫码器读到的运单号。给了标准单号且承运商在 turbo 白名单时，
+        即使全局是 fast/full 也走扫码极速路径（图上不再解条码，只读段码 ROI）。
+        """
+        hint = re.sub(r"\s+", "", str(biz_no_hint or "")).upper()
+        hint = hint if biz_no_probable(hint) else ""
+        use_scanner = bool(hint) and turbo_eligible(hint)
+        if mode == "turbo" or use_scanner:
             # 校验门：单号是完整标准号且属于白名单承运商、段码格式合法、
             # 段码置信度/清晰度过线、两次读数一致，才采用极速结果；
             # 任一项不过就回退重识别（mode=turbo_fallback 便于统计回退率）。
             # 回退先走 fast（正方向单遍整图 OCR + 条码优先，约 full 一半耗时），
             # 只有 fast 结果也没过快路径校验门才升级到 full（正反两遍整图 OCR）。
-            res = self._turbo(image_path)
+            res = self._turbo(image_path, biz_no_hint=hint)
             header = res.get("header") or {}
             biz = str((header.get("biz_no") or {}).get("value") or "")
             seg = str((header.get("segment") or {}).get("value") or "")
             gate_ok = bool(biz_no_probable(biz) and RE_SEG_VALID.match(seg) and turbo_eligible(biz))
             if gate_ok:
                 for c in res.get("checks") or []:
-                    if c.get("rule") in ("segment_conf", "segment_sharp", "segment_ambiguous") and not c.get("ok"):
+                    if c.get("rule") in ("segment_conf", "segment_sharp", "segment_ambiguous",
+                                         "barcode_vs_scanner") and not c.get("ok"):
                         gate_ok = False
                         break
             if gate_ok:
+                return res
+            # 扫码与图片条码冲突：不回退重识别（会拿图上条码覆盖扫码结果），保留冲突标记直接转复核
+            if any(c.get("rule") == "barcode_vs_scanner" and not c.get("ok")
+                   for c in res.get("checks") or []):
                 return res
             out = self._full(image_path, smart=True, fast=True)
             if fast_result_ok(out):

@@ -13,6 +13,35 @@ ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / "backend" / ".env"
 
 
+def load_env_file(path: "Path | str | None" = None, override: bool = False) -> int:
+    """把 .env 里的 KEY=VALUE 注入 os.environ（默认不覆盖已有的环境变量）。
+
+    原来只有 settings 的常量读 .env；carrier_api / recognize_mode / api 里的
+    WAREHOUSE_* 开关都走 os.getenv，写在 .env 里不会生效。现在导入 settings
+    时统一注入一次（环境变量仍优先于 .env），返回值是新写入的条目数。
+    """
+    p = Path(path) if path else ENV_FILE
+    if not p.exists():
+        return 0
+    n = 0
+    for line in p.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        k, v = s.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if not k:
+            continue
+        if (override or k not in os.environ) and os.environ.get(k) != v:
+            os.environ[k] = v
+            n += 1
+    return n
+
+
+load_env_file()
+
+
 def _read(name: str, default: str = "") -> str:
     value = os.environ.get(name, "").strip()
     if value:
