@@ -70,10 +70,11 @@ SEG_BAD = tuple(x.strip() for x in (
     os.getenv("WAREHOUSE_SEG_BAD_WORDS") or "省,市,区,号,路,街").split(",") if x.strip())
 
 # ---- turbo 档位资格与校验门阈值（可用环境变量覆盖，改完重启后端即可，不用改代码） ----
-# 只有这些承运商的版式验证过能走极速路径（默认仅极兔 JT）；其余承运商自动降 fast。
-# 中通 40 张同集对比里 turbo 段码有 5 张与 full 不一致（规范化后 35/40），2026-12-16 起默认不进白名单，
-# 需要时用环境变量 WAREHOUSE_TURBO_CARRIERS=JT,ZTO 临时放开（见 docs/project/识别提速方案与测试.md §8）。
-DEFAULT_TURBO_CARRIERS = "JT"
+# 只有这些承运商的版式验证过能走极速路径：极兔 JT + 圆通 YTO（2026-12-30 按段码人工核对
+# 30 张后放开圆通，见 docs/project/识别提速方案与测试.md §14）；其余承运商自动降 fast。
+# 中通 30 张人工核对里 turbo 仍有 2 张段码误读/截断（4A2 读成 462、21629 截成 21）且能过校验门，
+# 暂不进白名单；需要时用环境变量 WAREHOUSE_TURBO_CARRIERS=JT,YTO,ZTO 临时放开。
+DEFAULT_TURBO_CARRIERS = "JT,YTO"
 # 段码置信度下限：ROI OCR 的 max(line.conf)，低于它说明这一小块读得没把握。
 DEFAULT_TURBO_SEG_CONF = 0.80
 # 段码区域清晰度下限（拉普拉斯方差），与 backend/db.py 的 seg_sharp 判据一致。
@@ -159,6 +160,9 @@ def parse_segment(text: str) -> str:
     s = re.sub(r"\s+", " ", (text or "").strip().upper())
     if len(s) > 30 or any(b in s for b in SEG_BAD):
         return ""
+    s = re.sub(r"\s+", " ", RE_DATE_BARE.sub(" ", s)).strip()
+    if not s:
+        return ""
     mj = RE_JT_SEG.search(s)
     if mj:
         a, b, c, d = mj.group(1), mj.group(2), mj.group(3), mj.group(4)
@@ -170,6 +174,9 @@ def parse_segment(text: str) -> str:
     if bracket:
         return f"{a}-{b}{bracket}"
     return f"{a}-{b}-{c}" if c else f"{a}-{b}"
+# 裸 8 位日期串（YYYYMMDD）：面单上的打印日期常被 OCR 读成 20240724，会撞上极兔
+# 无分隔写法（3+3+2 位）被解析成段码 202-407-24，进而通过校验门自动放行；解析前先剔掉。
+RE_DATE_BARE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)")
 RE_PHONE_FUSED = re.compile(r"(1[3-9]\d{9})\d{1,6}")
 RE_MASK_TAIL = re.compile(r"[*#＊]{1,}[^\d]{0,4}(\d{4})\s*$")
 RE_PHONE = re.compile(r"(?<!\d)(1[3-9]\d{9})(?!\d)")

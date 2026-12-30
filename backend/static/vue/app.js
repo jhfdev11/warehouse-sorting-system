@@ -5605,6 +5605,7 @@ const App = {
     </div>
     <a class="item" :class="{active: isActive('/dashboard')}" href="#/dashboard"><span class="ico" v-html="ICONS.grid"></span>工作台</a>
     <a class="item" :class="{active: isActive('/review')}" href="#/review"><span class="ico" v-html="ICONS.review"></span>复核台</a>
+    <a class="item" href="/station" title="固定工位：扫码枪 + 相机自动入库"><span class="ico" v-html="ICONS.camera"></span>工位采集</a>
     <a class="item" :class="{active: isActive('/sort')}" href="#/sort"><span class="ico" v-html="ICONS.sort"></span>分拣台</a>
     <a class="item" :class="{active: isActive('/recognition-hub')}" href="#/recognition-hub"><span class="ico" v-html="ICONS.search"></span>识别与查件</a>
     <a class="item" :class="{active: isActive('/docs-hub')}" href="#/docs-hub"><span class="ico" v-html="ICONS.doc"></span>单据与过磅</a>

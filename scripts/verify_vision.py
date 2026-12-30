@@ -22,6 +22,7 @@ from vision.recognize import (  # noqa: E402
     biz_no_probable,
     carrier_of_biz,
     fit_image,
+    parse_segment,
     pick_fast_segment,
     turbo_eligible,
 )
@@ -86,11 +87,10 @@ def main():
     old = os.environ.get("WAREHOUSE_TURBO_CARRIERS")
     try:
         os.environ.pop("WAREHOUSE_TURBO_CARRIERS", None)
-        check("turbo 白名单：默认仅极兔 JT",
-              turbo_eligible("JT0012610715072") and not turbo_eligible("76407269638923"))
-        check("turbo 白名单：默认不含中通/圆通/顺丰/未知",
+        check("turbo 白名单：默认极兔 JT 与圆通 YTO",
+              turbo_eligible("JT0012610715072") and turbo_eligible("R02TYT1872308053437"))
+        check("turbo 白名单：默认不含中通/顺丰/未知",
               not turbo_eligible("76407269638923")
-              and not turbo_eligible("R02TYT1872308053437")
               and not turbo_eligible("SF1234567890123")
               and not turbo_eligible(""))
 
@@ -138,6 +138,18 @@ def main():
     check("段码快路径：并列/有重叠框合法候选不收",
           pick_fast_segment([C("822-00-120"), C("822-00-121")]) == ("", 0.0)
           and pick_fast_segment([C("822-00-120", clean=False)]) == ("", 0.0))
+
+    # 段码解析：裸 8 位日期不能按极兔无分隔写法读成 202-407-24；正常格式不受影响
+    check("段码解析：裸日期 20240724 不当段码",
+          parse_segment("20240724") == ""
+          and parse_segment("20240724 K4-7 07 [L] 63") == ""
+          and parse_segment("2024/07/26 18:08 631-K4-707") == "631-K4-707")
+    check("段码解析：极兔/中通/圆通既有格式不变",
+          parse_segment("370 X482-00 027") == "370-X482-00027"
+          and parse_segment("942D131-00508") == "942-D131-00508"
+          and parse_segment("124-511-00882") == "124-511-00882"
+          and parse_segment("300 W112-01") == "300-W112-01"
+          and parse_segment("631 K4-1752") == "631-K4-1752")
 
     old_side = os.environ.get("WAREHOUSE_IMAGE_MAX_SIDE")
     try:

@@ -348,6 +348,15 @@ def review_page():
     return _vue_index()
 
 
+@app.get("/station", include_in_schema=False)
+def station_page():
+    """固定工位采集台：扫码器输入运单号 + 相机拍照 → 调识别接口入库（独立页面，不走 Vue）。"""
+    f = STATIC_DIR / "station.html"
+    if not f.exists():
+        raise HTTPException(404, "页面还没生成")
+    return FileResponse(str(f), headers={"Cache-Control": "no-store, max-age=0"})
+
+
 # ----------------------------- 3D 仿真 -----------------------------
 
 @app.get("/api/sim/plan")

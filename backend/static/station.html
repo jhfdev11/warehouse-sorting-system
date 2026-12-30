@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>固定工位采集 · 仓库分拣系统</title>
+<style>
+:root{--ink:#111827;--muted:#7b8496;--line:#e6ebf5;--brand:#1d4ed8;--brand2:#0ea5e9;
+  --ok:#059669;--okbg:#ecfdf5;--warn:#b45309;--warnbg:#fffbeb;--err:#b91c1c;--errbg:#fef2f2}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:14px/1.7 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);
+  background:radial-gradient(900px 520px at 5% -10%,#e0f2fe 0,transparent 55%),
+             radial-gradient(800px 460px at 100% 0,#e0f9f4 0,transparent 52%),#f6f9fe}
+.top{display:flex;align-items:center;gap:12px;padding:14px 26px;background:rgba(255,255,255,.86);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(10px);position:sticky;top:0;z-index:5}
+.mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,#0ea5e9,#06b6d4);box-shadow:0 8px 18px rgba(14,165,233,.28)}
+.mark svg{width:20px;height:20px}
+.top b{font-size:15px}.top .sub{font-size:12px;color:var(--muted)}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--muted)}
+.top a{color:var(--brand);text-decoration:none}
+.top a:hover{text-decoration:underline}
+.wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,.85fr);gap:18px;padding:20px 26px 28px;max-width:1480px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 30px rgba(20,50,90,.06)}
+.cam{padding:14px}
+.cam-head{display:flex;align-items:center;gap:10px;margin:2px 4px 10px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#cbd5e1;flex:0 0 9px}
+.dot.on{background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.16)}
+.cam-title{font-weight:700;font-size:13.5px}
+.cam-head .sp{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,.lbtn,.pbtn{font:inherit;font-size:12.5px;border-radius:10px;border:1px solid var(--line);
+  background:#fff;color:#334155;padding:7px 11px;cursor:pointer}
+select{padding:7px 8px;max-width:150px}
+.lbtn:hover{border-color:#bfdbfe;color:var(--brand)}
+.lbtn.off{color:#b91c1c;border-color:#fecaca}
+.stage{position:relative;background:#0b1220;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.stage video{width:100%;height:100%;object-fit:contain;background:#0b1220;display:none}
+.stage video.on{display:block}
+.stage .placeholder{color:#94a3b8;text-align:center;font-size:12.5px;padding:24px;line-height:2}
+.stage .placeholder b{display:block;color:#e2e8f0;font-size:14px;margin-bottom:4px}
+.frames{position:absolute;inset:6% 12%;border:1px dashed rgba(125,211,252,.55);border-radius:10px;pointer-events:none;display:none}
+.stage.live .frames{display:block}
+.frames::before,.frames::after{content:"";position:absolute;inset:-1px;border-radius:10px;
+  background:linear-gradient(90deg,transparent 0 8%,rgba(125,211,252,.9) 8% 16%,transparent 16% 84%,rgba(125,211,252,.9) 84% 92%,transparent 92%) top/100% 2px no-repeat,
+             linear-gradient(90deg,transparent 0 8%,rgba(125,211,252,.9) 8% 16%,transparent 16% 84%,rgba(125,211,252,.9) 84% 92%,transparent 92%) bottom/100% 2px no-repeat}
+.stage .shoot-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(8,18,34,.72);
+  color:#dbeafe;font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid rgba(125,211,252,.35);display:none}
+.stage.live .shoot-hint{display:block}
+.stage .snap{position:absolute;inset:0;object-fit:contain;width:100%;height:100%;background:#0b1220;display:none}
+.stage .snap.on{display:block}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .18s}
+.flash.go{opacity:.75;transition:none}
+.cam-foot{display:flex;align-items:center;gap:10px;margin:12px 4px 2px;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.cam-foot .sp{margin-left:auto}
+.link{color:var(--brand);cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;font:inherit}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{padding:16px 16px 14px}
+.label{font-size:12px;color:var(--muted);margin:0 0 6px}
+.scan-row{display:flex;gap:8px}
+.scan-input{flex:1;min-width:0;font:700 22px/1.3 "Consolas","SFMono-Regular",monospace;letter-spacing:.5px;
+  padding:12px 14px;border:2px solid #bfdbfe;border-radius:12px;outline:none;background:#f8fbff;color:#0f172a}
+.scan-input:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(14,165,233,.14);background:#fff}
+.scan-input::placeholder{font:400 13px/1.3 system-ui,"Microsoft YaHei",sans-serif;color:#9aa5b8;letter-spacing:0}
+.pbtn{background:linear-gradient(135deg,#1d4ed8,#0ea5e9);color:#fff;border:0;font-weight:700;padding:10px 16px;font-size:13.5px;
+  border-radius:12px;box-shadow:0 8px 18px rgba(29,78,216,.22)}
+.pbtn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.pbtn.ghost{background:#fff;color:var(--brand);border:1px solid #bfdbfe;box-shadow:none;font-weight:600}
+.opt-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.opt-row label{font-size:12px;color:var(--muted)}
+.sel{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff;color:#334155}
+.tip{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.8}
+.tip kbd{font:600 11px/1 Consolas,monospace;background:#eff6ff;border:1px solid #dbeafe;border-radius:5px;padding:2px 5px;color:#1d4ed8}
+.wait{display:none;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--brand)}
+.wait.on{display:flex}
+.spin{width:14px;height:14px;border:2px solid #bfdbfe;border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.result{display:none}
+.result.on{display:block}
+.banner{display:flex;align-items:center;gap:10px;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14.5px;margin-bottom:12px}
+.banner.ok{background:var(--okbg);color:var(--ok);border:1px solid #a7f3d0}
+.banner.warn{background:var(--warnbg);color:var(--warn);border:1px solid #fde68a}
+.banner.err{background:var(--errbg);color:var(--err);border:1px solid #fecaca}
+.banner .small{margin-left:auto;font-weight:500;font-size:12px;opacity:.8}
+.kv{display:grid;grid-template-columns:76px minmax(0,1fr);gap:7px 10px;font-size:13px}
+.kv .k{color:var(--muted)}
+.kv .v{font-weight:600;word-break:break-all}
+.kv .v.mono{font-family:Consolas,"SFMono-Regular",monospace;letter-spacing:.3px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12px;border-radius:999px;padding:3px 10px;background:#f1f5f9;color:#475569}
+.chip.seg{background:#eff6ff;color:#1d4ed8;font-family:Consolas,monospace;font-weight:700}
+.chip.bad{background:#fef2f2;color:#b91c1c}
+.thumb{display:none;margin-top:12px;width:100%;max-height:170px;object-fit:contain;background:#0b1220;border-radius:10px}
+.thumb.on{display:block}
+.problems{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px;color:#b45309}
+.problems li{padding:4px 0 4px 16px;position:relative}
+.problems li::before{content:"";position:absolute;left:2px;top:11px;width:6px;height:6px;border-radius:50%;background:#f59e0b}
+.hist{max-height:210px;overflow:auto}
+.hist .row{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.hist .row:last-child{border-bottom:0}
+.hist .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.hist .b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Consolas,monospace}
+.hist .s{font-size:11.5px;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.hist .s.ok{background:var(--okbg);color:var(--ok)}.hist .s.warn{background:var(--warnbg);color:var(--warn)}.hist .s.err{background:var(--errbg);color:var(--err)}
+.hist .empty{color:var(--muted);font-size:12.5px;padding:8px 0}
+@media (max-width:1020px){.wrap{grid-template-columns:1fr;padding:14px}.stage{aspect-ratio:16/10}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+  <div><b>固定工位采集台</b><div class="sub">扫码器读运单号 · 相机读段码 · 自动入库</div></div>
+  <div class="right">
+    <span id="who"></span>
+    <a href="/review">复核台 →</a>
+    <a href="/">工作台 →</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- 左：相机 -->
+  <section class="card cam">
+    <div class="cam-head">
+      <span class="dot" id="camDot"></span>
+      <span class="cam-title">固定相机</span>
+      <span class="sp">
+        <select id="camSel" class="sel" title="选择相机"></select>
+        <button class="lbtn" id="camStart">开启相机</button>
+        <button class="lbtn off" id="camStop" style="display:none">关闭</button>
+      </span>
+    </div>
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted autoplay></video>
+      <img id="snap" class="snap" alt="拍摄照片">
+      <div class="placeholder" id="placeholder">
+        <b>相机未开启</b>
+        点击右上角「开启相机」接入固定工位 USB 相机<br>
+        没有相机或未授权时，可直接用下方「上传 / 拍照」选一张面单照片
+      </div>
+      <div class="frames" aria-hidden="true"></div>
+      <div class="shoot-hint">把面单放进取景框，扫描枪一扫自动拍照</div>
+      <div class="flash" id="flash"></div>
+    </div>
+    <div class="cam-foot">
+      <span id="camState">未连接</span>
+      <span class="sp"></span>
+      <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none">
+      <button class="link" id="fileBtn">或上传 / 拍摄照片</button>
+    </div>
+  </section>
+
+  <!-- 右：扫码 + 结果 -->
+  <section class="side">
+    <div class="card panel">
+      <div class="label">① 扫码器读运单号（输入框保持聚焦，扫完自动回车）</div>
+      <div class="scan-row">
+        <input id="scanInput" class="scan-input" autocomplete="off" spellcheck="false"
+               placeholder="请扫描运单条码…（没有扫码枪可手动输入后回车）">
+        <button class="pbtn" id="shootBtn" title="没有扫码枪也能直接拍照，按图片识别">拍照识别</button>
+      </div>
+      <div class="opt-row">
+        <label for="carrierSel">承运商</label>
+        <select id="carrierSel" class="sel">
+          <option value="">自动（按单号前缀）</option>
+          <option value="极兔">极兔</option>
+          <option value="圆通">圆通</option>
+          <option value="中通">中通</option>
+          <option value="申通">申通</option>
+          <option value="顺丰">顺丰</option>
+        </select>
+        <label><input type="checkbox" id="autoSave" checked> 识别后直接入库</label>
+      </div>
+      <div class="tip">
+        流程：扫码枪扫单号（键盘口 HID，末尾自动带 Enter）→ 自动拍照并识别 → 自动入库。<br>
+        键盘操作：<kbd>Enter</kbd> 拍照识别 · <kbd>Esc</kbd> 清空输入并重新聚焦。识别中或等待复核的件不会自动放行，会进复核台。
+      </div>
+      <div class="wait" id="wait"><span class="spin"></span><span id="waitText">正在识别…</span></div>
+    </div>
+
+    <div class="card panel result" id="result">
+      <div class="banner" id="banner"><span id="bannerText"></span><span class="small" id="bannerSub"></span></div>
+      <div class="kv">
+        <div class="k">运单号</div><div class="v mono" id="rBiz">—</div>
+        <div class="k">段码</div><div class="v mono" id="rSeg">—</div>
+        <div class="k">收件人</div><div class="v" id="rRecv">—</div>
+        <div class="k">电话</div><div class="v" id="rPhone">—</div>
+        <div class="k">地址</div><div class="v" id="rAddr">—</div>
+      </div>
+      <div class="chips">
+        <span class="chip" id="cCarrier">承运商 —</span>
+        <span class="chip" id="cSource">单号来源 —</span>
+        <span class="chip" id="cMs">耗时 —</span>
+      </div>
+      <ul class="problems" id="problems"></ul>
+      <img id="rImg" class="thumb" alt="本次拍摄照片">
+    </div>
+
+    <div class="card panel">
+      <div class="label" style="margin-bottom:4px">最近识别（本机本次会话，仅展示）</div>
+      <div class="hist" id="hist"><div class="empty">还没有记录</div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $("video"), stage = $("stage"), snap = $("snap"), placeholder = $("placeholder");
+  var camSel = $("camSel"), camDot = $("camDot"), camState = $("camState");
+  var camStart = $("camStart"), camStop = $("camStop"), fileInput = $("fileInput");
+  var scanInput = $("scanInput"), shootBtn = $("shootBtn"), carrierSel = $("carrierSel");
+  var wait = $("wait"), waitText = $("waitText"), result = $("result"), banner = $("banner");
+  var stream = null, devices = [], busy = false, lastScan = "", history = [];
+
+  var CARRIERS = [
+    ["JT", "极兔"], ["极兔", "极兔"],
+    ["R02TYT", "圆通"], ["YT", "圆通"], ["圆通", "圆通"],
+    ["ZTO", "中通"], ["中通", "中通"],
+    ["STO", "申通"], ["申通", "申通"],
+    ["SF", "顺丰"], ["顺丰", "顺丰"]
+  ];
+  function guessCarrier(biz) {
+    var s = (biz || "").toUpperCase();
+    if (!s) return "";
+    for (var i = 0; i < CARRIERS.length; i++) {
+      if (s.indexOf(CARRIERS[i][0]) === 0) return CARRIERS[i][1];
+    }
+    if (/^\d{14}$/.test(s)) return "中通";
+    if (/^\d{13}$/.test(s)) return "圆通";
+    return "";
+  }
+  function beep(ok) {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return;
+      var ctx = beep._ctx || (beep._ctx = new C());
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = ok ? 880 : 330;
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.18);
+    } catch (e) {}
+  }
+  async function api(url, opts) {
+    var r = await fetch(url, opts);
+    if (r.status === 401) { location.href = "/login"; throw new Error("未登录"); }
+    if (!r.ok) {
+      var msg = "HTTP " + r.status;
+      try { var j = await r.json(); msg = j.detail || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+  function focusScan() {
+    try { scanInput.focus(); scanInput.select(); } catch (e) {}
+  }
+  function refreshWho() {
+    api("/api/auth/me").then(function (me) {
+      $("who").textContent = me && me.name ? (me.name + (me.role_cn ? " · " + me.role_cn : "")) : "";
+    }).catch(function () {});
+  }
+
+  /* ---------------- 相机 ---------------- */
+  async function listCams() {
+    try {
+      var all = await navigator.mediaDevices.enumerateDevices();
+      devices = all.filter(function (d) { return d.kind === "videoinput"; });
+      camSel.innerHTML = "";
+      devices.forEach(function (d, i) {
+        var o = document.createElement("option");
+        o.value = d.deviceId;
+        o.textContent = d.label || ("相机 " + (i + 1));
+        camSel.appendChild(o);
+      });
+    } catch (e) {}
+  }
+  async function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camState.textContent = "浏览器不支持相机，请用「上传 / 拍摄照片」";
+      focusScan(); return;
+    }
+    try {
+      if (stream) stopCam(false);
+      var id = camSel.value;
+      var constraints = { audio: false, video: id ? { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        : { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } };
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      video.srcObject = stream;
+      video.classList.add("on"); placeholder.style.display = "none";
+      stage.classList.add("live");
+      snap.classList.remove("on");
+      camDot.classList.add("on");
+      camState.textContent = "相机已连接 · " + (video.videoWidth || "") + "×" + (video.videoHeight || "");
+      camStart.style.display = "none"; camStop.style.display = "";
+      await listCams();
+      if (stream.getVideoTracks()[0]) {
+        var st = stream.getVideoTracks()[0].getSettings ? stream.getVideoTracks()[0].getSettings() : {};
+        if (st.width) camState.textContent = "相机已连接 · " + st.width + "×" + st.height;
+      }
+      focusScan();
+    } catch (e) {
+      stream = null;
+      camDot.classList.remove("on"); stage.classList.remove("live");
+      camState.textContent = "相机打开失败（" + (e.name || e.message || "错误") + "），可用「上传 / 拍摄照片」";
+      placeholder.style.display = ""; video.classList.remove("on");
+      focusScan();
+    }
+  }
+  function stopCam(focus) {
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.srcObject = null; video.classList.remove("on");
+    stage.classList.remove("live");
+    placeholder.style.display = ""; camDot.classList.remove("on");
+    camStart.style.display = ""; camStop.style.display = "none";
+    camState.textContent = "未连接";
+    if (focus) focusScan();
+  }
+  function grabFrame() {
+    if (!stream || !video.videoWidth) return "";
+    var w = video.videoWidth, h = video.videoHeight;
+    var scale = Math.min(1, 1920 / Math.max(w, h));
+    var c = document.createElement("canvas");
+    c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.92);
+  }
+  function flash() {
+    var f = $("flash");
+    f.classList.add("go");
+    setTimeout(function () { f.classList.remove("go"); }, 40);
+  }
+
+  /* ---------------- 识别流程 ---------------- */
+  function cleanScan(v) {
+    return String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  }
+  function onShootClick() {
+    var good = grabFrame();
+    if (good) { flash(); shotAndSend(good); return; }
+    // 没有相机：走文件选择（移动端可直接调用相机拍一张）
+    fileInput.click();
+  }
+  function onScanEnter() {
+    if (busy) return;
+    var biz = cleanScan(scanInput.value);
+    if (biz) lastScan = biz;
+    if (!biz && !grabFrame()) {
+      setBanner("err", "还没有运单号", "用扫码枪扫一下面单条码，或直接点「拍照识别」");
+      showResult({ fields: {}, problems: ["未扫描到运单号"] });
+      focusScan(); return;
+    }
+    if (!biz) { onShootClick(); return; }
+    var img = grabFrame();
+    if (img) { flash(); shotAndSend(img, biz); }
+    else {
+      // 无相机：让操作员拍/选一张照片，再用刚才扫到的单号识别
+      waitText.textContent = "请在弹出的窗口里选择或拍摄面单照片…";
+      wait.classList.add("on");
+      fileInput._pendingBiz = biz;
+      fileInput.click();
+    }
+  }
+  async function shotAndSend(img, biz) {
+    if (busy) return;
+    biz = biz || cleanScan(scanInput.value) || lastScan;
+    busy = true; shootBtn.disabled = true; camStart.disabled = true;
+    waitText.textContent = "正在识别 " + (biz || "面单") + " …（扫码单号极速路径通常 0.3~1 秒）";
+    wait.classList.add("on");
+    snap.src = img; snap.classList.add("on"); video.classList.remove("on");
+    var carrier = carrierSel.value || guessCarrier(biz);
+    var t0 = Date.now();
+    try {
+      var r = await api("/api/recognize/photo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image: img,
+          scanned_biz_no: biz,
+          carrier: carrier,
+          create: $("autoSave").checked
+        })
+      });
+      showResult(r, Date.now() - t0);
+      addHistory(r, Date.now() - t0);
+      paintStatus(r);
+      beep(!!(r.saved && r.saved.status === "stored"));
+    } catch (e) {
+      setBanner("err", "识别失败", e.message || "网络或服务异常");
+      showResult({ fields: {}, problems: [e.message || "识别失败"] });
+      beep(false);
+    } finally {
+      busy = false; shootBtn.disabled = false; camStart.disabled = false;
+      wait.classList.remove("on");
+      scanInput.value = "";
+      // 回到实时取景，准备下一件
+      if (stream) { video.classList.add("on"); snap.classList.remove("on"); }
+      focusScan();
+    }
+  }
+  function setBanner(kind, text, sub) {
+    banner.className = "banner " + kind;
+    $("bannerText").textContent = text;
+    $("bannerSub").textContent = sub || "";
+  }
+  function val(v) { return v === undefined || v === null || v === "" ? "—" : String(v); }
+  function showResult(r, ms) {
+    result.classList.add("on");
+    var f = r.fields || {};
+    $("rBiz").textContent = val(f.biz_no);
+    $("rSeg").textContent = val(f.segment);
+    $("rRecv").textContent = val(f.receiver);
+    $("rPhone").textContent = val(f.phone);
+    $("rAddr").textContent = val(f.address);
+    var carrier = f.carrier || (r.carrier_api && r.carrier_api.carrier)
+      || guessCarrier(f.biz_no || r.scanned_biz_no || "");
+    $("cCarrier").textContent = "承运商 " + (carrier || "未判定");
+    var img = $("rImg");
+    if (r.image) { img.src = r.image; img.classList.add("on"); } else { img.classList.remove("on"); }
+    var src = r.biz_no_source === "scanner" ? "扫码器" : r.biz_no_source === "barcode" ? "图内条码" : r.biz_no_source === "ocr" ? "文字识别" : "—";
+    $("cSource").textContent = "单号来源 " + src;
+    $("cMs").textContent = "耗时 " + (r.latency_ms || ms || "—") + " ms";
+    var ul = $("problems");
+    ul.innerHTML = "";
+    (r.problems || []).forEach(function (p) {
+      var li = document.createElement("li"); li.textContent = p; ul.appendChild(li);
+    });
+    if (r.scanner_warning) {
+      var li2 = document.createElement("li"); li2.textContent = r.scanner_warning; ul.appendChild(li2);
+    }
+    if (r.saved && r.saved.error) {
+      var li3 = document.createElement("li"); li3.textContent = "入库失败：" + r.saved.error; ul.appendChild(li3);
+    }
+    if (!r.saved && r.scanner_warning === undefined && !(r.problems || []).length) {
+      // 未勾选直接入库
+      setBanner("warn", "识别完成（未入库）", "勾选「识别后直接入库」才会写入暂存");
+    }
+  }
+  function paintStatus(r) {
+    var saved = r.saved || null;
+    if (!saved) {
+      if ($("autoSave").checked) setBanner("warn", "识别完成", "未返回入库结果");
+      return;
+    }
+    if (saved.error) { setBanner("err", "入库失败", saved.error); return; }
+    if (saved.status === "stored") {
+      setBanner("ok", "自动放行 · 已暂存待分拣", "scan_id " + saved.scan_id);
+    } else if (saved.status === "pending_review") {
+      setBanner("warn", "转待复核", "scan_id " + saved.scan_id + " · 请到复核台核对");
+    } else {
+      setBanner("warn", "已入库（" + (saved.status || "未知状态") + "）", "scan_id " + saved.scan_id);
+    }
+  }
+  function addHistory(r, ms) {
+    var f = r.fields || {};
+    var saved = r.saved || {};
+    var st = saved.error ? "err" : (saved.status === "stored" ? "ok" : "warn");
+    var stText = saved.error ? "失败" : (saved.status === "stored" ? "放行" : (saved.status === "pending_review" ? "待复核" : (saved.status || "未入库")));
+    history.unshift({
+      t: new Date().toTimeString().slice(0, 8),
+      biz: f.biz_no || r.scanned_biz_no || "—",
+      seg: f.segment || "—",
+      st: st, stText: stText, ms: r.latency_ms || ms || ""
+    });
+    history = history.slice(0, 30);
+    renderHistory();
+  }
+  function renderHistory() {
+    var box = $("hist");
+    if (!history.length) { box.innerHTML = '<div class="empty">还没有记录</div>'; return; }
+    box.innerHTML = history.map(function (h) {
+      return '<div class="row"><span class="t">' + h.t + '</span><span class="b" title="' + h.biz + ' / ' + h.seg + '">' +
+        h.biz + ' · ' + h.seg + '</span><span class="s ' + h.st + '">' + h.stText + (h.ms ? " " + h.ms + "ms" : "") + '</span></div>';
+    }).join("");
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  camStart.addEventListener("click", startCam);
+  camStop.addEventListener("click", function () { stopCam(true); });
+  camSel.addEventListener("change", function () { if (stream) startCam(); else startCam(); });
+  shootBtn.addEventListener("click", function () { if (!busy) onShootClick(); focusScan(); });
+  fileInput.addEventListener("change", function () {
+    var file = fileInput.files && fileInput.files[0];
+    fileInput.value = "";
+    if (!file) { wait.classList.remove("on"); return; }
+    var pendingBiz = fileInput._pendingBiz || "";
+    fileInput._pendingBiz = "";
+    var fr = new FileReader();
+    fr.onload = function () { shotAndSend(fr.result, pendingBiz || cleanScan(scanInput.value)); };
+    fr.onerror = function () { wait.classList.remove("on"); setBanner("err", "读取照片失败", "换一张照片试试"); };
+    fr.readAsDataURL(file);
+  });
+  document.getElementById("fileBtn").addEventListener("click", function () {
+    fileInput._pendingBiz = cleanScan(scanInput.value) || lastScan;
+    fileInput.click();
+  });
+  scanInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); onScanEnter(); }
+    else if (ev.key === "Escape") { scanInput.value = ""; focusScan(); }
+  });
+  // 点击页面任意非交互区域时把焦点拉回扫码框，保证扫码枪一直有输入焦点
+  document.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (t.closest && t.closest("input,select,button,label,a,textarea")) return;
+    focusScan();
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && document.activeElement !== scanInput && !busy) {
+      // 焦点不在输入框时按回车也当扫码完成（例如刚点完相机按钮）
+      if (document.activeElement === document.body) { ev.preventDefault(); onScanEnter(); }
+    }
+  });
+  window.addEventListener("beforeunload", function () { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); });
+
+  refreshWho();
+  listCams();
+  focusScan();
+  // 有摄像头时自动尝试打开（失败会提示并保持手动上传可用）
+  setTimeout(function () { if (!stream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) startCam(); }, 350);
+})();
+</script>
+</body>
+</html>

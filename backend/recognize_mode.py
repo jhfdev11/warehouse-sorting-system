@@ -6,9 +6,9 @@
 上传接口带 carrier 时按表选；没带或没配表时回退全局 WAREHOUSE_RECOGNIZE_MODE；
 再没有就按异步补全开关推断 fast，否则 full。
 
-注意：不在 turbo 白名单（WAREHOUSE_TURBO_CARRIERS，默认仅 JT）里的承运商，
+注意：不在 turbo 白名单（WAREHOUSE_TURBO_CARRIERS，默认 JT,YTO）里的承运商，
 即使映射表或全局配了 turbo，这里也直接降为 fast，不白跑一轮 turbo；
-vision 层还有第二道白名单门兜底。中通因 turbo 段码一致性不足默认走 fast。
+vision 层还有第二道白名单门兜底。中通因 turbo 段码仍有误读默认走 fast。
 """
 from __future__ import annotations
 
@@ -40,8 +40,8 @@ def norm_carrier_key(name: str) -> str:
 
 
 def turbo_carriers() -> set[str]:
-    """turbo 资格白名单，与 vision/recognize.py 读同一个 WAREHOUSE_TURBO_CARRIERS（默认仅极兔 JT）。"""
-    raw = (os.getenv("WAREHOUSE_TURBO_CARRIERS") or "JT").strip()
+    """turbo 资格白名单，与 vision/recognize.py 读同一个 WAREHOUSE_TURBO_CARRIERS（默认极兔 JT + 圆通 YTO）。"""
+    raw = (os.getenv("WAREHOUSE_TURBO_CARRIERS") or "JT,YTO").strip()
     return {norm_carrier_key(x) for x in raw.replace(";", ",").split(",") if x.strip()}
 
 

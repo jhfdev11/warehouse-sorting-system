@@ -467,7 +467,7 @@ def batch_fixes():
         check("选档：中通默认不在白名单，配了 turbo 也降 fast",
               recognize_mode.recognition_mode("中通") == "fast"
               and recognize_mode.recognition_mode("ZTO") == "fast")
-        check("选档：圆通中文/代码都走 fast",
+        check("选档：圆通中文/代码按映射表走 fast",
               recognize_mode.recognition_mode("圆通") == "fast"
               and recognize_mode.recognition_mode("YTO") == "fast")
         check("选档：表外承运商回退全局 full", recognize_mode.recognition_mode("顺丰") == "full")
@@ -475,21 +475,23 @@ def batch_fixes():
         check("选档：非法档位被忽略", "BAD" not in recognize_mode.recognize_mode_map())
 
         os.environ["WAREHOUSE_RECOGNIZE_MODE_MAP"] = "圆通:turbo"
-        check("选档：圆通即使配了 turbo 也降 fast",
-              recognize_mode.recognition_mode("圆通") == "fast"
-              and recognize_mode.recognition_mode("YTO") == "fast")
+        check("选档：圆通在默认白名单，配了 turbo 就走 turbo",
+              recognize_mode.recognition_mode("圆通") == "turbo"
+              and recognize_mode.recognition_mode("YTO") == "turbo")
         os.environ.pop("WAREHOUSE_RECOGNIZE_MODE_MAP")
         os.environ["WAREHOUSE_RECOGNIZE_MODE"] = "turbo"
-        check("选档：全局 turbo 下圆通降 fast、极兔保留 turbo",
-              recognize_mode.recognition_mode("圆通") == "fast"
-              and recognize_mode.recognition_mode("YTO") == "fast"
-              and recognize_mode.recognition_mode("极兔") == "turbo")
+        check("选档：全局 turbo 下圆通/极兔保留 turbo、中通降 fast",
+              recognize_mode.recognition_mode("圆通") == "turbo"
+              and recognize_mode.recognition_mode("YTO") == "turbo"
+              and recognize_mode.recognition_mode("极兔") == "turbo"
+              and recognize_mode.recognition_mode("中通") == "fast")
         check("选档：没带承运商时保留 turbo（由 vision 白名单兜底）",
               recognize_mode.recognition_mode() == "turbo")
         os.environ["WAREHOUSE_TURBO_CARRIERS"] = "JT,ZTO"
-        check("选档：白名单放开中通后恢复 turbo",
+        check("选档：白名单覆盖后可放开中通、同时收紧圆通",
               recognize_mode.recognition_mode("中通") == "turbo"
-              and recognize_mode.recognition_mode("极兔") == "turbo")
+              and recognize_mode.recognition_mode("极兔") == "turbo"
+              and recognize_mode.recognition_mode("圆通") == "fast")
         os.environ.pop("WAREHOUSE_TURBO_CARRIERS", None)
 
         os.environ.pop("WAREHOUSE_RECOGNIZE_MODE_MAP", None)
